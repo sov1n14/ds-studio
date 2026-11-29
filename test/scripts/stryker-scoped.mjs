@@ -11,6 +11,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dropExcluded, evaluateGate, findSpecsReaching, parseChangedRanges, selectSpecs, toMutateArgs } from './mutation-scope.mjs';
+import { checkTestNodeModules } from './stryker-preflight.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SOURCE_DIRS = ['popup', 'background', 'content', 'utils', 'offscreen'];
@@ -102,6 +103,15 @@ async function main() {
             ? 'Nothing to mutate: every listed file is excluded by test/stryker.config.json.'
             : `Nothing to mutate: no mutable production .js changes between ${options.base} and the working tree.`);
         return 0;
+    }
+
+    // 先於 loadVitestScope：該函式匯入 vitest/config，test/node_modules 缺少時會以 ERR_MODULE_NOT_FOUND 先失敗
+    if (!options.isPlan) {
+        const preflight = checkTestNodeModules(ROOT);
+        if (!preflight.ok) {
+            console.error(preflight.message);
+            return 1;
+        }
     }
 
     const { specs, setupPaths } = await loadVitestScope();
