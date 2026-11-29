@@ -7,7 +7,7 @@
  *
  * 時序控制：案例持住第一個 BIND，也就是 X 的自動綁定；持有期間 Y 的流程排在它之後，維持進行中。
  *
- * 支架在共用的 test/helpers/chat-binding-scenario-harness.js；本檔只保留本情境的對話 UUID、種子資料與步驟。
+ * 支架在共用的 test/helpers/chat-binding-scenario-harness.js；本檔只保留本情境的種子資料與步驟，對話 UUID CREATED 與 OTHER 由該支架匯入。
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';

@@ -13,7 +13,7 @@
  *
  * Sampling (testing-pitfalls "Transient UI State"): the sampling mechanism is in the shared harness; a tracked flow also records one sample at the first microtask after it settles.
  *
- * The scaffold lives in the shared test/helpers/chat-binding-scenario-harness.js; this file keeps only the chat UUIDs, seed data and steps of this scenario.
+ * The scaffold lives in the shared test/helpers/chat-binding-scenario-harness.js; this file keeps only the seed data and steps of this scenario, and imports the chat UUIDs CREATED and OTHER from the harness.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';

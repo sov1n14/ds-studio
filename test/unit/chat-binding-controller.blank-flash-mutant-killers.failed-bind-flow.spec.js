@@ -10,7 +10,7 @@ import '../../utils/storage-manager.js';
 import { setPathname } from '../helpers/set-pathname.js';
 import {
     CASE_OPTIONS, A, G, BLANK, CREATED, FAILURE_MODES, NEW_CHAT, OTHER, appendHeader, binds, chatPath, clickOption, cs, describeSamples, failedOps, failureOf, heldReads, holdSettingsReads, loadContentScript,
-    opsToFail, otherTabPicks, pressEnter, releaseHeldReads, samples, seed, setSampling, settleUntilQuiet, setUpCase, shownValue, storedMap, takeSample, tearDownCase, wait, waitForHeldRead, waitUntil,
+    opsToFail, otherTabPicks, pressEnter, releaseHeldReads, samples, seed, setSampling, settleUntilQuiet, setUpCase, shownValue, storedMap, takeSample, tearDownCase, waitForHeldRead, waitUntil,
 } from '../helpers/chat-binding-scenario-harness.js';
 
 describe('the preset overlay while a created chat awaits its auto-bind, and after the bind flow ends', CASE_OPTIONS, () => {
@@ -90,7 +90,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
 
         // Release the bind flow of X first, so its auto-bind to G lands, then the later flow of X.
         heldReads.shift()();
-        for (let i = 0; i < 3000 && binds().length === 0; i++) await wait(1);
+        await waitUntil(() => binds().length > 0, 'precondition: the auto-bind of X never committed');
         releaseHeldReads();
         await Promise.all([failureOf(createdFlow), failureOf(backFlow)]);
         await settleUntilQuiet();
