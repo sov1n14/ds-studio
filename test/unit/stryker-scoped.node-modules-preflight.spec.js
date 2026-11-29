@@ -5,7 +5,7 @@
  *   1. `<root>/test/node_modules` is a real directory -> the preflight passes and the script proceeds to spawn Stryker as before.
  *   2. `<root>/test/node_modules` is a directory link (junction on Windows, symlink elsewhere) -> the script stops before spawning Stryker, exits non-zero, and prints the remediation of stryker-preflight.mjs (the message names test/node_modules and has a remediation clause starting with "Run" that names `npm ci` and test/).
  *   3. `<root>/test/node_modules` does not exist -> same outcome as 2.
- *   4. `--plan` runs no Stryker, so the preflight never blocks it.
+ *   4. `--plan` runs no Stryker. With `<root>/test/node_modules` missing it still exits non-zero and prints the remediation of 2, also when the vitest config imports `vitest/config` as the real test/stryker-vitest*.config.js do, instead of a bare ERR_MODULE_NOT_FOUND. With a real directory or a directory link through which `vitest/config` resolves, it prints the plan and exits 0.
  *
  * The script-level cases run a copy of test/scripts inside a temp repo (the script derives ROOT from its own location) with a fake `npx` first on PATH, so no case ever starts a real Stryker run; the fake records that it was spawned.
  */
@@ -121,17 +121,14 @@ describe('checkTestNodeModules(root)', () => {
 /**
  * 在 repo 內放一份 test/scripts 與能算出計畫的最小設定，並在 `<tmp>/fakebin` 放一個記錄自己被呼叫的假 npx。
  * 設定檔像真的 test/stryker-vitest.config.js 一樣從 `vitest/config` 匯入，原因見 test/scripts/stryker-scoped.mjs 的前置檢查註解。
- * `isConfigImportFree` 為真時設定檔不匯入任何東西。
+ * 連結型 test/node_modules 的 vitest 替身經由連結寫進 `<tmp>/store`，所以設定檔的匯入經由連結解析。
  */
-function makeScriptRepo(kind, { isConfigImportFree = false } = {}) {
+function makeScriptRepo(kind) {
     const root = makeRepo(kind);
     fs.cpSync(REAL_SCRIPTS, path.join(root, 'test', 'scripts'), { recursive: true });
     fs.writeFileSync(path.join(root, 'test', 'package.json'), JSON.stringify({ type: 'module' }));
     fs.writeFileSync(path.join(root, 'test', 'stryker.config.json'), JSON.stringify({ mutate: ['utils/**/*.js'] }));
-    const config = isConfigImportFree
-        ? 'export default { test: { exclude: [], setupFiles: [] } };\n'
-        : "import { defineConfig } from 'vitest/config';\nexport default defineConfig({ test: { exclude: [], setupFiles: [] } });\n";
-    fs.writeFileSync(path.join(root, 'test', 'stryker-vitest.config.js'), config);
+    fs.writeFileSync(path.join(root, 'test', 'stryker-vitest.config.js'), "import { defineConfig } from 'vitest/config';\nexport default defineConfig({ test: { exclude: [], setupFiles: [] } });\n");
     if (kind !== 'missing') {
         // 經由 test/node_modules（真實目錄或連結）解析的最小 vitest 替身
         const stub = path.join(root, 'test', 'node_modules', 'vitest');
@@ -185,15 +182,32 @@ describe('stryker-scoped.mjs preflight (script run in a temp repo, fake npx)', (
         expectRemediation(output);
     });
 
-    it.each([
-        ['a junction (directory link)', 'junction'],
-        ['missing', 'missing'],
-    ])('--plan still prints the plan and exits 0 when test/node_modules is %s', (_label, kind) => {
-        const run = makeScriptRepo(kind, { isConfigImportFree: true });
-        const { status, output, spawnedStryker } = run(['--files', 'utils/answer.js', '--plan']);
+    /** --plan 的計畫輸出：一個 mutate 檔、一個 spec，且不啟動 Stryker。 */
+    function expectPlanPrinted({ status, output, spawnedStryker }) {
         expect(status, 'exit code of --plan').toBe(0);
         expect(output).toMatch(/^Mutate \(1\):\r?\nutils\/answer\.js/m);
         expect(output).toMatch(/^Specs \(1\):\r?\ntest\/unit\/answer\.spec\.js/m);
         expect(spawnedStryker, '--plan spawns no Stryker').toBe(false);
+    }
+
+    it.each([
+        ['a real directory', 'dir'],
+        ['a junction (directory link) through which vitest/config resolves', 'junction'],
+    ])('--plan prints the plan and exits 0 when test/node_modules is %s', (_label, kind) => {
+        const run = makeScriptRepo(kind);
+        expectPlanPrinted(run(['--files', 'utils/answer.js', '--plan']));
+    });
+
+    it.skipIf(!canCreateDirSymlink)('--plan prints the plan and exits 0 when test/node_modules is a dir symlink through which vitest/config resolves', () => {
+        const run = makeScriptRepo('symlink');
+        expectPlanPrinted(run(['--files', 'utils/answer.js', '--plan']));
+    });
+
+    it('--plan exits non-zero and prints the npm ci remediation when test/node_modules is missing and the config imports vitest/config', () => {
+        const run = makeScriptRepo('missing');
+        const { status, output, spawnedStryker } = run(['--files', 'utils/answer.js', '--plan']);
+        expect(spawnedStryker, '--plan spawns no Stryker').toBe(false);
+        expect(status, 'non-zero exit').not.toBe(0);
+        expectRemediation(output);
     });
 });
