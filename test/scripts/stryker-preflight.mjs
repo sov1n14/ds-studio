@@ -10,7 +10,7 @@ const REMEDIATION = 'Run `npm ci` in test/ to create a real node_modules directo
 /**
  * 檢查 `<root>/test/node_modules` 是否為真實目錄。
  * @param {string} root 絕對的 repo 根目錄路徑
- * @param {{ isLinkAllowed?: boolean }} [options] `isLinkAllowed` 為 true 時連結也算通過（不跑 Stryker 的 `--plan` 只需要 vitest 能解析）；預設 false
+ * @param {{ isLinkAllowed?: boolean }} [options] `isLinkAllowed` 為 true 時連結也算通過；預設 false
  * @returns {{ ok: true } | { ok: false, message: string }} 通過回傳 `{ ok: true }`，否則回傳含補救說明的 message；永不拋出
  */
 export function checkTestNodeModules(root, { isLinkAllowed = false } = {}) {
