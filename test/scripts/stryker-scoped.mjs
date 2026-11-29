@@ -105,13 +105,11 @@ async function main() {
         return 0;
     }
 
-    // 先於 loadVitestScope：該函式匯入 vitest/config，test/node_modules 缺少時會以 ERR_MODULE_NOT_FOUND 先失敗
-    if (!options.isPlan) {
-        const preflight = checkTestNodeModules(ROOT);
-        if (!preflight.ok) {
-            console.error(preflight.message);
-            return 1;
-        }
+    // 先於 loadVitestScope：該函式匯入 vitest/config，test/node_modules 缺少時會以 ERR_MODULE_NOT_FOUND 先失敗；--plan 不跑 Stryker，連結只要能解析 vitest 即可
+    const preflight = checkTestNodeModules(ROOT, { isLinkAllowed: options.isPlan });
+    if (!preflight.ok) {
+        console.error(preflight.message);
+        return 1;
     }
 
     const { specs, setupPaths } = await loadVitestScope();
