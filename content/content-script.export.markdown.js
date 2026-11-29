@@ -68,9 +68,6 @@
         return text + '\n';
     }
 
-    // 程式碼區塊 banner（語言標籤與複製、下載按鈕的容器），由既有常數組合，不依賴雜湊 class
-    var CODE_BLOCK_BANNER_SELECTOR = '.' + selectors.CODE_BLOCK_CLASS + '-banner';
-
     // 擴充功能復原回覆渲染的程式碼區塊沒有 banner，語言標籤位於此 header 內（擴充功能自身注入的標記，選擇器留在本檔）
     var RESTORED_CODE_LANGUAGE_SELECTOR = '.md-code-block-header .md-code-lang';
 
@@ -125,7 +122,7 @@
 
     /** 讀取程式碼區塊 banner 的語言標籤：略過按鈕內的文字。 */
     function _readBannerLanguage(codeBlock) {
-        var banner = codeBlock.querySelector(CODE_BLOCK_BANNER_SELECTOR);
+        var banner = codeBlock.querySelector(selectors.CODE_BLOCK_BANNER_SELECTOR);
         // Guard: 沒有 banner 的區塊沒有語言標籤
         if (!banner) return '';
 
