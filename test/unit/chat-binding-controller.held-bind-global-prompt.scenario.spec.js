@@ -12,20 +12,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
 import {
-    NEW_CHAT, chatPath, A, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, seedPresets, seedChatMap,
+    NEW_CHAT, chatPath, A, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, G_GLOBAL_OFF, GLOBAL_PROMPT, seed,
     appendHeader, cs, loadContentScript, shownValue, clickOption, pressEnter, setUpCase, tearDownCase,
 } from '../helpers/chat-binding-scenario-harness.js';
 
 const CREATED = 'cccccccc-3333-3333-3333-333333333333';
 const OTHER = 'dddddddd-4444-4444-4444-444444444444';
-// 共用 harness 的 G 沒有自己的 globalPromptEnabled 欄位，視為開啟；G_GLOBAL_OFF 關閉自己的全域提示開關。
-const G_GLOBAL_OFF = { ...G, globalPromptEnabled: false };
-const GLOBAL_PROMPT = 'GLOBAL-INSTRUCTION';
-
-async function seed({ presets, settings }) {
-    await seedPresets(settings, presets);
-    await seedChatMap();
-}
 
 /** 追蹤流程 promise 是否已結束，不讓它的 rejection 外洩。 */
 function track(flow) {

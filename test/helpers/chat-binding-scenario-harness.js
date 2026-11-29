@@ -5,7 +5,7 @@
  *
  * Storage reads: chrome.storage.local.get and chrome.storage.sync.get deliver every read STORAGE_LATENCY_MS later. Each read is counted in total (settleUntilQuiet) and per location.pathname at issue time (readsOnPath). While sampling is on (setSampling(true)), each delivery first records what the overlay shows and the prefix a send would carry (buildInjectionPrefix), with location.pathname, in samples (testing-pitfalls "Transient UI State"); a storage delivery is a macrotask boundary where the browser may paint.
  *
- * Test state: cs, storedMap, heldBinds, heldMessages, readsOnPath and samples are live ES module bindings. setUpCase() resets cs, heldBinds, heldMessages, readsOnPath and samples; only seedChatMap() and the SW double set storedMap, so each spec calls seedChatMap() before it loads the content script. A spec reads them and changes the hold and sampling controls only through holdNextBinds() and setSampling(), because an ES module import cannot be assigned.
+ * Test state: cs, storedMap, heldBinds, heldMessages, readsOnPath and samples are live ES module bindings. setUpCase() resets cs, heldBinds, heldMessages, readsOnPath and samples; only seedChatMap() and the SW double set storedMap, so each spec calls seedChatMap() (directly or through seed()) before it loads the content script. A spec reads them and changes the hold and sampling controls only through holdNextBinds() and setSampling(), because an ES module import cannot be assigned.
  *
  * Mocked trust boundaries only: in-memory chrome.storage with real Chrome onChanged semantics and a fixed read latency, the SW settings relay, the SW chat-map writer (promise-form sendMessage) and navigator (device profile). Every content module is real.
  */
@@ -25,6 +25,9 @@ const preset = (id, content) => ({ id, name: id, content, createdAt: 1, updatedA
 export const A = preset('preset-A', 'PREFIX-A');
 export const B = preset('preset-B', 'PREFIX-B');
 export const G = preset('preset-G', 'PREFIX-G');
+// G has no own globalPromptEnabled field, so it counts as on; G_GLOBAL_OFF turns the global prompt of the group itself off.
+export const G_GLOBAL_OFF = { ...G, globalPromptEnabled: false };
+export const GLOBAL_PROMPT = 'GLOBAL-INSTRUCTION';
 // Real Edge install on a non-touch Windows desktop, so Enter takes the desktop send path.
 const DESKTOP = { maxTouchPoints: 0, platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36 Edg/154.0.0.0' };
 // Fixed latency (ms) of every storage read, modelling the async chrome.storage round trip.
@@ -90,6 +93,12 @@ export async function seedPresets(settings = {}, presets = [A, B, G]) {
 export async function seedChatMap(map = {}) {
     storedMap = { ...map };
     await writeChatMapLayout([chrome.storage.sync, chrome.storage.local], StorageManager.KEYS, [storedMap]);
+}
+
+/** Seeds `presets` and `settings` as seedPresets does, then an empty chat-map as seedChatMap does. */
+export async function seed({ presets, settings }) {
+    await seedPresets(settings, presets);
+    await seedChatMap();
 }
 
 export function appendHeader() {
