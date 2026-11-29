@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
-    NEW_CHAT, chatPath, A, B, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, seedPresets, seedChatMap,
+    CASE_OPTIONS, NEW_CHAT, chatPath, A, B, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, seedPresets, seedChatMap,
     appendHeader, cs, loadContentScript, navigate, shownValue, clickOption, pressEnter, samples, setSampling, takeSample, describeSamples, setUpCase, tearDownCase,
 } from '../helpers/chat-binding-scenario-harness.js';
 
@@ -40,8 +40,7 @@ async function navigateToNewChatWhileBindHeld({ pinned } = {}) {
     return overlay;
 }
 
-// settleUntilQuiet 每輪至少 250 ms，一個案例會跑好幾輪，所以放寬逾時。
-describe('a group picked on the new-chat page while its navigation flow still reads settings is kept', { timeout: 30000 }, () => {
+describe('a group picked on the new-chat page while its navigation flow still reads settings is kept', CASE_OPTIONS, () => {
     beforeEach(() => setUpCase());
     afterEach(() => tearDownCase());
 

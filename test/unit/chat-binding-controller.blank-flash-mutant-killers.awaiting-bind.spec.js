@@ -3,35 +3,19 @@
  *
  * Requirements: docs/FEATURES.md "Conversation-Bound Prompt Groups" (a chat with a uuid shows the group it is bound to, and the group selected when the first message of a new chat is sent binds the created chat) and the v4.39.27 fix recorded in testing-pitfalls "Transient UI State" (a chat awaiting its bind resolves like the new-chat page, pending pick then pinned group, until the bind flow ends). Derived rules: (1) only the created chat that is awaiting its auto-bind and has no binding resolves like the new-chat page; any other chat shows its own binding, or the blank option when it has none, even while that auto-bind is in flight; (2) a chat that has a binding shows its bound group, even while its own auto-bind is still in flight; (3) once the bind flow ends, the created chat resolves from its binding alone, so a created chat left unbound shows the blank option, not the pinned group.
  *
- * Harness: test/helpers/awaiting-bind-overlay-harness.js holds the timing control, read gate, sampling and trust-boundary doubles; this file assigns its isSampling, holdReadsOnPath and readHoldsLeft controls. The failure paths of the bind flow live in chat-binding-controller.blank-flash-mutant-killers.failed-bind-flow.spec.js.
+ * The scaffold lives in the shared test/helpers/chat-binding-scenario-harness.js, which holds the timing control, read gate, sampling and trust-boundary doubles; this file keeps only the seed data and steps of this scenario. The failure paths of the bind flow live in chat-binding-controller.blank-flash-mutant-killers.failed-bind-flow.spec.js.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import '../../utils/storage-manager.js';
 import { setPathname } from '../helpers/set-pathname.js';
 import {
-    A, B, G, BLANK, CASE_OPTIONS, CREATED, NEW_CHAT, OTHER, appendHeader, binds, chatPath, clickOption, cs, describeSamples, heldBinds, heldReads, label, loadContentScript,
-    otherTabPicks, preset, pressEnter, releaseHeldBind, releaseHeldReads, samples, seed, sendFirstMessageWithHeldBind, settleUntilQuiet, setUpCase, shownValue, storageReads, storedMap, takeSample, tearDownCase, waitForHeldRead,
-} from '../helpers/awaiting-bind-overlay-harness.js';
-
-let isSampling;
-let holdReadsOnPath;
-// How many more settings reads the gate holds; Infinity holds every one.
-let readHoldsLeft;
-const testControls = { read: () => ({ isSampling, holdReadsOnPath, readHoldsLeft }), takeReadHold: () => { readHoldsLeft -= 1; } };
+    CASE_OPTIONS, A, B, G, BLANK, CREATED, NEW_CHAT, OTHER, appendHeader, binds, chatPath, clickOption, cs, describeSamples, heldBinds, heldReads, holdSettingsReads, label, loadContentScript,
+    otherTabPicks, preset, pressEnter, releaseHeldBind, releaseHeldReads, samples, seed, sendFirstMessageWithHeldBind, setSampling, settleUntilQuiet, setUpCase, shownValue, storageReads, storedMap, takeSample, tearDownCase, waitForHeldRead,
+} from '../helpers/chat-binding-scenario-harness.js';
 
 describe('the preset overlay while a created chat awaits its auto-bind, and after the bind flow ends', CASE_OPTIONS, () => {
-    beforeEach(() => {
-        isSampling = false;
-        holdReadsOnPath = null;
-        readHoldsLeft = Infinity;
-        setUpCase(testControls);
-    });
-
-    afterEach(async () => {
-        isSampling = false;
-        holdReadsOnPath = null;
-        await tearDownCase();
-    });
+    beforeEach(() => setUpCase());
+    afterEach(() => tearDownCase());
 
     // Rule (1): the awaiting state belongs to the created chat only. Another chat opened while that bind is in flight shows its own binding, never the group picked for the created chat.
     it.each([
@@ -42,7 +26,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         const { overlay, createdFlow } = await sendFirstMessageWithHeldBind(G);
         expect(shownValue(overlay), 'precondition: the created chat shows the picked G while its bind is held').toBe(G.id);
 
-        isSampling = true;
+        setSampling(true);
         setPathname(chatPath(OTHER));
         const otherFlow = cs.handleChatChange();
         takeSample('after-switch');
@@ -53,7 +37,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         await Promise.all([createdFlow, otherFlow]);
         await settleUntilQuiet();
         takeSample('after-settle');
-        isSampling = false;
+        setSampling(false);
 
         expect(samples.length, 'precondition: the screen was sampled after the switch').toBeGreaterThan(2);
         expect(samples.every((s) => s.path === chatPath(OTHER)), 'precondition: every sample was taken on the other chat').toBe(true);
@@ -67,7 +51,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         await seed({ settings: { [StorageManager.KEYS.ACTIVE_PRESET_ID]: A.id } });
         const { overlay, createdFlow } = await sendFirstMessageWithHeldBind(G);
 
-        isSampling = true;
+        setSampling(true);
         clickOption(overlay, B.id);
         takeSample('after-pick');
         await settleUntilQuiet();
@@ -76,7 +60,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         await createdFlow;
         await settleUntilQuiet();
         takeSample('after-settle');
-        isSampling = false;
+        setSampling(false);
 
         expect(samples.length, 'precondition: the screen was sampled after the re-pick').toBeGreaterThan(2);
         expect(samples.filter((s) => s.shown !== B.id), `the user bound the created chat to B by the later pick, so from that pick until it settles the overlay must show B; samples: ${describeSamples(samples)}`).toEqual([]);
@@ -120,11 +104,11 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         expect(ta.value, 'precondition: the first send carries G').toContain(G.content);
 
         // 持住 X 綁定流程的設定讀取，讓 X 停在 BIND 之前。
-        holdReadsOnPath = chatPath(CREATED);
+        holdSettingsReads(chatPath(CREATED));
         setPathname(chatPath(CREATED));
         const createdFlow = cs.handleChatChange();
         await waitForHeldRead();
-        holdReadsOnPath = null;
+        holdSettingsReads(null);
 
         // X 停住時，Y 的綁定流程跑完。
         setPathname(chatPath(OTHER));
@@ -134,7 +118,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         expect(binds(), 'precondition: X stalled before dispatching its BIND').toEqual([]);
 
         // X 仍停住時回到 X，另一個分頁選 C，再放行 X 被持住的讀取。
-        isSampling = true;
+        setSampling(true);
         setPathname(chatPath(CREATED));
         const backFlow = cs.handleChatChange();
         takeSample('after-back');
@@ -145,7 +129,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         await Promise.all([createdFlow, backFlow]);
         await settleUntilQuiet();
         takeSample('after-settle');
-        isSampling = false;
+        setSampling(false);
 
         expect(samples.length, 'precondition: the screen was sampled after returning to X').toBeGreaterThan(2);
         expect(samples.every((s) => s.path === chatPath(CREATED)), 'precondition: every sample was taken on X').toBe(true);
@@ -175,7 +159,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         expect(storageReads, 'precondition: the global prompt switch change made the content script read storage').toBeGreaterThan(readsBeforeToggle);
         expect(shownValue(overlay), 'precondition: the global prompt switch change leaves the overlay on the blank option').toBe(BLANK);
 
-        isSampling = true;
+        setSampling(true);
         takeSample('before-send');
         const ta = pressEnter('first message');
         setPathname(chatPath(CREATED));
@@ -184,7 +168,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         await createdFlow;
         await settleUntilQuiet();
         takeSample('after-settle');
-        isSampling = false;
+        setSampling(false);
 
         expect(ta.value, 'precondition: the first send carries no group prefix').not.toContain('PREFIX-');
         expect(binds(), 'precondition: nothing was bound, the user sent with no group').toEqual([]);

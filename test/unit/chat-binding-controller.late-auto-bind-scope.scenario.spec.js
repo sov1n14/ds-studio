@@ -13,17 +13,15 @@
  *
  * Sampling (testing-pitfalls "Transient UI State"): the sampling mechanism is in the shared harness; a tracked flow also records one sample at the first microtask after it settles.
  *
- * The scaffold lives in the shared test/helpers/chat-binding-scenario-harness.js; this file keeps only the chat UUIDs, seed data and steps of this scenario.
+ * The scaffold lives in the shared test/helpers/chat-binding-scenario-harness.js; this file keeps only the seed data and steps of this scenario, and imports the chat UUIDs CREATED and OTHER from the harness.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
 import {
-    NEW_CHAT, chatPath, A, B, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, G_GLOBAL_OFF, GLOBAL_PROMPT, seed,
+    CASE_OPTIONS, CREATED, OTHER, NEW_CHAT, chatPath, A, B, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, G_GLOBAL_OFF, GLOBAL_PROMPT, seed,
     appendHeader, cs, loadContentScript, shownValue, clickOption, pressEnter, samples, setSampling, takeSample, describeSamples, setUpCase, tearDownCase,
 } from '../helpers/chat-binding-scenario-harness.js';
 
-const CREATED = 'cccccccc-3333-3333-3333-333333333333';
-const OTHER = 'dddddddd-4444-4444-4444-444444444444';
 // G after another tab edits its content while the auto-bind of X is held.
 const EDITED_G = { ...G, content: 'EDITED-G', updatedAt: 2 };
 
@@ -59,8 +57,7 @@ async function sendFirstMessageWithHeldBind(picked) {
     return { overlay, createdFlow };
 }
 
-// settleUntilQuiet takes at least 250 ms a round and a case may run several, so the per-case timeout is widened.
-describe('a late auto-bind flow of created chat X writes only for X, not for the chat the user moved to', { timeout: 30000 }, () => {
+describe('a late auto-bind flow of created chat X writes only for X, not for the chat the user moved to', CASE_OPTIONS, () => {
     beforeEach(() => setUpCase());
     afterEach(() => tearDownCase());
 

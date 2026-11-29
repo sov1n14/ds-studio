@@ -3,35 +3,19 @@
  *
  * Requirements: docs/architecture/content-navigation.md "Which Preset Id the Overlay Displays" and the derived rules in the header of chat-binding-controller.blank-flash-mutant-killers.awaiting-bind.spec.js; each case below names the paragraph it covers.
  *
- * Harness: test/helpers/awaiting-bind-overlay-harness.js holds the failure injection, read gate, sampling and trust-boundary doubles; this file assigns its isSampling, holdReadsOnPath and readHoldsLeft controls.
+ * The scaffold lives in the shared test/helpers/chat-binding-scenario-harness.js, which holds the failure injection, read gate, sampling and trust-boundary doubles; this file keeps only the seed data and steps of this scenario.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import '../../utils/storage-manager.js';
 import { setPathname } from '../helpers/set-pathname.js';
 import {
-    A, G, BLANK, CASE_OPTIONS, CREATED, FAILURE_MODES, NEW_CHAT, OTHER, appendHeader, binds, chatPath, clickOption, cs, describeSamples, failedOps, failureOf, heldReads, loadContentScript,
-    opsToFail, otherTabPicks, pressEnter, releaseHeldReads, samples, seed, settleUntilQuiet, setUpCase, shownValue, storedMap, takeSample, tearDownCase, wait, waitForHeldRead,
-} from '../helpers/awaiting-bind-overlay-harness.js';
-
-let isSampling;
-let holdReadsOnPath;
-// How many more settings reads the gate holds; Infinity holds every one.
-let readHoldsLeft;
-const testControls = { read: () => ({ isSampling, holdReadsOnPath, readHoldsLeft }), takeReadHold: () => { readHoldsLeft -= 1; } };
+    CASE_OPTIONS, A, G, BLANK, CREATED, FAILURE_MODES, NEW_CHAT, OTHER, appendHeader, binds, chatPath, clickOption, cs, describeSamples, failedOps, failureOf, heldReads, holdSettingsReads, loadContentScript,
+    opsToFail, otherTabPicks, pressEnter, releaseHeldReads, samples, seed, setSampling, settleUntilQuiet, setUpCase, shownValue, storedMap, takeSample, tearDownCase, waitForHeldRead, waitUntil,
+} from '../helpers/chat-binding-scenario-harness.js';
 
 describe('the preset overlay while a created chat awaits its auto-bind, and after the bind flow ends', CASE_OPTIONS, () => {
-    beforeEach(() => {
-        isSampling = false;
-        holdReadsOnPath = null;
-        readHoldsLeft = Infinity;
-        setUpCase(testControls);
-    });
-
-    afterEach(async () => {
-        isSampling = false;
-        holdReadsOnPath = null;
-        await tearDownCase();
-    });
+    beforeEach(() => setUpCase());
+    afterEach(() => tearDownCase());
 
     // F1, the own flow fails (docs/architecture/content-navigation.md "Which Preset Id the Overlay Displays": the controller clears the awaiting marker also when the bind flow fails, and from then on the chat resolves from chatPresetMap alone). The auto-bind write of X to G fails before the flow clears the pending pick, so X stays unbound; a later render of X must resolve from its absent binding (blank), not like the new-chat page (the pending G).
     it.each(FAILURE_MODES)('created chat X whose own auto-bind write to G fails ($name): a later render of X resolves from chatPresetMap and shows the blank option, not the pending G', async ({ mode }) => {
@@ -52,11 +36,11 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         expect(failedOps.map(({ type, uuid, presetId }) => ({ type, uuid, presetId })), 'precondition: the failed write is the auto-bind of X to G').toEqual([{ type: DSS_CHAT_MAP_MSG.BIND, uuid: CREATED, presetId: G.id }]);
         await settleUntilQuiet();
 
-        isSampling = true;
+        setSampling(true);
         await otherTabPicks(A.id);
         await settleUntilQuiet();
         takeSample('after-settle');
-        isSampling = false;
+        setSampling(false);
 
         expect(samples.length, 'precondition: the write from the other tab triggered storage reads on X').toBeGreaterThan(1);
         expect(samples.every((s) => s.path === chatPath(CREATED)), 'precondition: every sample was taken on X').toBe(true);
@@ -78,8 +62,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         expect(ta.value, 'precondition: the first send carries G').toContain(G.content);
 
         // Hold the first two settings reads on X: the one of the bind flow of X (it stalls before its BIND) and the one of the later flow of X; a render read after them passes.
-        holdReadsOnPath = chatPath(CREATED);
-        readHoldsLeft = 2;
+        holdSettingsReads(chatPath(CREATED), 2);
         setPathname(chatPath(CREATED));
         const createdFlow = cs.handleChatChange();
         await waitForHeldRead();
@@ -94,11 +77,11 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         expect(heldReads.length, 'precondition: only the bind flow of X is held after Y fails').toBe(1);
         expect(binds(), 'precondition: X stalled before dispatching its BIND').toEqual([]);
 
-        isSampling = true;
+        setSampling(true);
         setPathname(chatPath(CREATED));
         const backFlow = cs.handleChatChange();
         takeSample('after-back');
-        for (let i = 0; i < 3000 && heldReads.length < 2; i++) await wait(1);
+        await waitUntil(() => heldReads.length >= 2, 'precondition: the later flow of X is never held');
         expect(heldReads.length, 'precondition: the later flow of X is held too').toBe(2);
         await otherTabPicks(A.id);
         await settleUntilQuiet();
@@ -107,12 +90,12 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
 
         // Release the bind flow of X first, so its auto-bind to G lands, then the later flow of X.
         heldReads.shift()();
-        for (let i = 0; i < 3000 && binds().length === 0; i++) await wait(1);
+        await waitUntil(() => binds().length > 0, 'precondition: the auto-bind of X never committed');
         releaseHeldReads();
         await Promise.all([failureOf(createdFlow), failureOf(backFlow)]);
         await settleUntilQuiet();
         takeSample('after-settle');
-        isSampling = false;
+        setSampling(false);
 
         expect(binds(), 'precondition: the auto-bind of X to G completed after Y failed').toEqual([{ uuid: CREATED, presetId: G.id }]);
         expect(samples.every((s) => s.path === chatPath(CREATED)), 'precondition: every sample was taken on X').toBe(true);
