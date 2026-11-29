@@ -77,7 +77,7 @@ description: Read before writing, reviewing, or refactoring any code in this ext
 
 **Why it matters:** a file past a couple hundred lines has usually absorbed a second concern. The cheap moment to split is when that concern *first appears*; retrofitting a split later costs far more.
 
-Three bands, applying to every source file, JS and CSS alike:
+Three bands, applying to every source file, JS and CSS alike. Files under `test/` and `.md` documents are exempt from both thresholds.
 
 | Lines | Status |
 |-|-|
