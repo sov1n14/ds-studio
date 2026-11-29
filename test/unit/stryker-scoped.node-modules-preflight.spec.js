@@ -1,13 +1,12 @@
 /**
- * test/scripts/stryker-scoped.mjs preflight on `<root>/test/node_modules` — Stryker 10 finds node_modules with `dirent.isDirectory()`, which is false for a junction or a symlink, so a sandbox built from a root whose test/node_modules is a directory link or is missing cannot resolve vitest and the run dies with ERR_MODULE_NOT_FOUND.
+ * test/scripts/stryker-scoped.mjs preflight on `<root>/test/node_modules`; the mechanism and the `checkTestNodeModules(root)` contract live in test/scripts/stryker-preflight.mjs.
  *
  * Requirement:
  *   1. `<root>/test/node_modules` is a real directory -> the preflight passes and the script proceeds to spawn Stryker as before.
- *   2. `<root>/test/node_modules` is a directory link (junction on Windows, symlink elsewhere) -> the script stops before spawning Stryker, exits non-zero, and prints a message that names test/node_modules and whose remediation clause starts with "Run" and tells the user to run `npm ci` in test/.
- *   3. `<root>/test/node_modules` does not exist -> same outcome as 2.
+ *   2. `<root>/test/node_modules` is a directory link (junction on Windows, symlink elsewhere) -> the script stops before spawning Stryker, exits non-zero, and prints the remediation of stryker-preflight.mjs (the message names test/node_modules and has a remediation clause starting with "Run" that names `npm ci` and test/).
+ *   3. `<root>/test/node_modules` does not exist -> same outcome as 2, although loading the vitest config already needs `vitest/config` from test/node_modules, so the preflight runs before the config loads.
  *   4. `--plan` runs no Stryker, so the preflight never blocks it.
  *
- * Seam (contract for the implementer): `test/scripts/stryker-preflight.mjs` exports `checkTestNodeModules(root)`; `root` is an absolute repo root path; it returns `{ ok: true }` when `<root>/test/node_modules` is a real directory and `{ ok: false, message: string }` otherwise, without throwing. stryker-scoped.mjs calls it with its own ROOT outside `--plan` and stops before spawning Stryker when `ok` is false.
  * The script-level cases run a copy of test/scripts inside a temp repo (the script derives ROOT from its own location) with a fake `npx` first on PATH, so no case ever starts a real Stryker run; the fake records that it was spawned.
  */
 import { describe, it, expect, afterEach } from 'vitest';
@@ -119,13 +118,27 @@ describe('checkTestNodeModules(root)', () => {
     });
 });
 
-/** 在 repo 內放一份 test/scripts 與能算出計畫的最小設定，並在 `<tmp>/fakebin` 放一個記錄自己被呼叫的假 npx。 */
-function makeScriptRepo(kind) {
+/**
+ * 在 repo 內放一份 test/scripts 與能算出計畫的最小設定，並在 `<tmp>/fakebin` 放一個記錄自己被呼叫的假 npx。
+ * 設定檔像真的 test/stryker-vitest.config.js 一樣從 `vitest/config` 匯入，而 vitest 只能經 test/node_modules 解析（暫存目錄的祖先路徑沒有 node_modules），所以 test/node_modules 不存在時載入設定會失敗。
+ * `isConfigImportFree` 為真時設定檔不匯入任何東西，供只驗證前置檢查不擋 `--plan` 的案例使用。
+ */
+function makeScriptRepo(kind, { isConfigImportFree = false } = {}) {
     const root = makeRepo(kind);
     fs.cpSync(REAL_SCRIPTS, path.join(root, 'test', 'scripts'), { recursive: true });
     fs.writeFileSync(path.join(root, 'test', 'package.json'), JSON.stringify({ type: 'module' }));
     fs.writeFileSync(path.join(root, 'test', 'stryker.config.json'), JSON.stringify({ mutate: ['utils/**/*.js'] }));
-    fs.writeFileSync(path.join(root, 'test', 'stryker-vitest.config.js'), 'export default { test: { exclude: [], setupFiles: [] } };\n');
+    const config = isConfigImportFree
+        ? 'export default { test: { exclude: [], setupFiles: [] } };\n'
+        : "import { defineConfig } from 'vitest/config';\nexport default defineConfig({ test: { exclude: [], setupFiles: [] } });\n";
+    fs.writeFileSync(path.join(root, 'test', 'stryker-vitest.config.js'), config);
+    if (kind !== 'missing') {
+        // 經由 test/node_modules（真實目錄或連結）解析的最小 vitest 替身
+        const stub = path.join(root, 'test', 'node_modules', 'vitest');
+        fs.mkdirSync(stub, { recursive: true });
+        fs.writeFileSync(path.join(stub, 'package.json'), JSON.stringify({ name: 'vitest', type: 'module', exports: { './config': './config.js' } }));
+        fs.writeFileSync(path.join(stub, 'config.js'), 'export const defineConfig = (config) => config;\n');
+    }
     fs.mkdirSync(path.join(root, 'test', 'unit'));
     fs.writeFileSync(path.join(root, 'test', 'unit', 'answer.spec.js'), "import { answer } from '../../utils/answer.js';\nanswer();\n");
     fs.mkdirSync(path.join(root, 'utils'));
@@ -176,7 +189,7 @@ describe('stryker-scoped.mjs preflight (script run in a temp repo, fake npx)', (
         ['a junction (directory link)', 'junction'],
         ['missing', 'missing'],
     ])('--plan still prints the plan and exits 0 when test/node_modules is %s', (_label, kind) => {
-        const run = makeScriptRepo(kind);
+        const run = makeScriptRepo(kind, { isConfigImportFree: true });
         const { status, output, spawnedStryker } = run(['--files', 'utils/answer.js', '--plan']);
         expect(status, 'exit code of --plan').toBe(0);
         expect(output).toMatch(/^Mutate \(1\):\r?\nutils\/answer\.js/m);

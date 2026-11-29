@@ -105,6 +105,15 @@ async function main() {
         return 0;
     }
 
+    // 先於 loadVitestScope：該函式匯入 vitest/config，test/node_modules 缺少時會以 ERR_MODULE_NOT_FOUND 先失敗
+    if (!options.isPlan) {
+        const preflight = checkTestNodeModules(ROOT);
+        if (!preflight.ok) {
+            console.error(preflight.message);
+            return 1;
+        }
+    }
+
     const { specs, setupPaths } = await loadVitestScope();
     const setupLoaded = files.filter((file) => findSpecsReaching(file, setupPaths, readTextOrNull).length > 0);
     if (setupLoaded.length > 0) console.log(`Setup-loaded (all specs selected): ${setupLoaded.join(', ')}`);
@@ -117,12 +126,6 @@ async function main() {
     console.log(`Mutate (${mutateArgs.length}):\n${mutateArgs.join('\n')}`);
     console.log(`Specs (${reaching.length}):\n${reaching.join('\n')}`);
     if (options.isPlan) return 0;
-
-    const preflight = checkTestNodeModules(ROOT);
-    if (!preflight.ok) {
-        console.error(preflight.message);
-        return 1;
-    }
 
     const startedAt = Date.now();
     const run = spawnSync('npx', ['--prefix', 'test', 'stryker', 'run', 'test/stryker.scoped.config.mjs'], {
