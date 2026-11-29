@@ -9,174 +9,25 @@
  *
  * Stale settings snapshot (second case): the flow of X reads the settings before it dispatches its BIND, and after the BIND resumes it must not derive the global-prompt state of the chat the user moved to from that snapshot. The case turns the device-level global prompt off from the popup of another tab with no active group while the BIND is held, so the snapshot of X still has it on and unbound Y must inject no global prompt from then on. G has its own global prompt off, so the global-prompt state the new-chat page leaves on Y is already off when the user turns the flag off: with G on, the leftover would inject the global prompt on Y until the settings broadcast of the toggle resolves, and that broadcast waits behind the held BIND like the flow of Y, so a late write could not be told apart from the leftover.
  *
- * Timing control: the SW chat-map writer double holds the first BIND it receives until the test releases it. The content script serializes chat-map reads behind pending chat-map writes, so the flow of the chat the user moved to stays in flight behind the held BIND, and settles only after X's flow resumes.
+ * Timing control: the case holds the first BIND, the auto-bind of X, so the flow of the chat the user moved to stays in flight behind it and settles only after the flow of X resumes.
  *
- * Sampling (testing-pitfalls "Transient UI State"): chrome.storage.local.get and chrome.storage.sync.get deliver every read after a fixed latency and record what the overlay shows and the prefix a send would carry (buildInjectionPrefix), with location.pathname, right before each delivery; a tracked flow also records one sample at the first microtask after it settles.
+ * Sampling (testing-pitfalls "Transient UI State"): the sampling mechanism is in the shared harness; a tracked flow also records one sample at the first microtask after it settles.
  *
- * Why the harness is copied: the ctx wiring is built once, when content-script.js loads, so every test loads it itself; the seed, appendHeader, shownValue, pressEnter, held-BIND and sampled-latency helpers copy test/helpers/awaiting-bind-overlay-harness.js, which samples only the overlay and not the injection prefix.
- *
- * Mocked trust boundaries only: in-memory chrome.storage with real Chrome onChanged semantics and controlled read latency, the SW settings relay, the SW chat-map writer (promise-form sendMessage) and navigator (device profile). Every content module is real.
+ * The scaffold lives in the shared test/helpers/chat-binding-scenario-harness.js; this file keeps only the chat UUIDs, seed data and steps of this scenario.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import fs from 'fs';
-import path from 'path';
-import '../../utils/storage-manager.js';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
-import { writeChatMapLayout } from '../helpers/chat-map-writer-harness.js';
-import { relaySettingsChanged, silenceUnchangedWrites } from '../helpers/chrome-storage-change-events.js';
-import { waitForContentScriptInit } from '../helpers/content-script-init-probe.js';
+import {
+    NEW_CHAT, chatPath, A, B, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, G_GLOBAL_OFF, GLOBAL_PROMPT, seed,
+    appendHeader, cs, loadContentScript, shownValue, clickOption, pressEnter, samples, setSampling, takeSample, describeSamples, setUpCase, tearDownCase,
+} from '../helpers/chat-binding-scenario-harness.js';
 
-const HEADER_HTML = fs.readFileSync(path.resolve(__dirname, '../fixtures/ds-snapshots/conversation-header.html'), 'utf8');
-const NEW_CHAT = '/a/chat/s';
 const CREATED = 'cccccccc-3333-3333-3333-333333333333';
 const OTHER = 'dddddddd-4444-4444-4444-444444444444';
-const chatPath = (uuid) => `${NEW_CHAT}/${uuid}`;
-const preset = (id, content) => ({ id, name: id, content, createdAt: 1, updatedAt: 1 });
-const A = preset('preset-A', 'PREFIX-A');
-const B = preset('preset-B', 'PREFIX-B');
-const G = preset('preset-G', 'PREFIX-G');
 // G after another tab edits its content while the auto-bind of X is held.
 const EDITED_G = { ...G, content: 'EDITED-G', updatedAt: 2 };
-// G with its own global prompt turned off (per-group flag), for the stale-settings case.
-const G_GLOBAL_OFF = { ...G, globalPromptEnabled: false };
-const GLOBAL_PROMPT = 'GLOBAL-INSTRUCTION';
-// Real Edge install on a non-touch Windows desktop, so Enter takes the desktop send path.
-const DESKTOP = { maxTouchPoints: 0, platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36 Edg/154.0.0.0' };
-// Fixed latency (ms) of every storage read, modelling the async chrome.storage round trip.
-const STORAGE_LATENCY_MS = 5;
-const UNMOUNTED = '<unmounted>';
-const BLANK = '';
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const settle = async () => { await wait(250); for (let i = 0; i < 30; i++) await wait(0); };
-let storageReads = 0;
-/** Repeats settle until one whole round sees no storage read; at most 20 rounds. */
-async function settleUntilQuiet() {
-    for (let round = 0; round < 20; round++) {
-        const before = storageReads;
-        await settle();
-        if (storageReads === before) return;
-    }
-    throw new Error('settleUntilQuiet: storage reads kept arriving for 20 settle rounds; the content script never went quiet.');
-}
-
-let storedMap;
-let bindsToHold;
-let heldBinds;
-/** SW chat-map writer double: records each dispatch and commits it, as background/chat-map-routes.js would; while bindsToHold > 0 the next BIND waits for releaseHeldBind() before it commits. */
-async function serviceWorker(msg) {
-    if (!Object.values(DSS_CHAT_MAP_MSG).includes(msg?.type)) return undefined;
-    if (msg.type === DSS_CHAT_MAP_MSG.BIND && bindsToHold > 0) {
-        bindsToHold -= 1;
-        await new Promise((resolve) => heldBinds.push(resolve));
-    }
-    const next = { ...storedMap };
-    if (msg.type === DSS_CHAT_MAP_MSG.BIND) next[msg.uuid] = msg.presetId;
-    if (msg.type === DSS_CHAT_MAP_MSG.UNBIND) delete next[msg.uuid];
-    storedMap = next;
-    await writeChatMapLayout([chrome.storage.sync, chrome.storage.local], StorageManager.KEYS, [next]);
-    return { ok: true, map: { ...next } };
-}
-const releaseHeldBind = () => heldBinds.shift()();
-
-/** Waits until the SW double holds a BIND; throws when none arrives. */
-async function waitForHeldBind() {
-    for (let i = 0; i < 3000 && heldBinds.length === 0; i++) await wait(1);
-    if (heldBinds.length === 0) throw new Error('waitForHeldBind: the created chat never dispatched its auto-bind BIND to the service worker.');
-}
-
-async function seed({ presets = [A, B, G], map = {}, settings = {} } = {}) {
-    const items = { isEnabled: true, globalPromptEnabled: false, dsPresetIndex: presets.map((p) => p.id), ...settings };
-    presets.forEach((p) => { items[`dsPreset_${p.id}`] = p; });
-    await chrome.storage.local.set(items);
-    await chrome.storage.sync.set(items);
-    storedMap = { ...map };
-    await writeChatMapLayout([chrome.storage.sync, chrome.storage.local], StorageManager.KEYS, [storedMap]);
-}
-
-function appendHeader() {
-    const holder = document.createElement('div');
-    holder.innerHTML = HEADER_HTML;
-    return document.body.appendChild(holder.firstElementChild);
-}
-
-let cs;
-let addedListeners;
-let createdObservers;
-const OriginalMutationObserver = globalThis.MutationObserver;
-/** Records every MutationObserver a case creates, so afterEach can disconnect them and an old content-script instance cannot run its navigation check in a later case. */
-class TrackedMutationObserver extends OriginalMutationObserver {
-    constructor(callback) {
-        super(callback);
-        createdObservers.push(this);
-    }
-}
-/** Evaluates content-script.js on `pathname`, waits for initSettings() to finish, then for the page to go quiet. */
-async function loadContentScript(pathname) {
-    setPathname(pathname);
-    const event = chrome.runtime.onMessage;
-    const originalAdd = event.addListener;
-    event.addListener = (fn) => { addedListeners.push(fn); originalAdd(fn); };
-    try {
-        vi.resetModules();
-        cs = (await import('../../content/content-script.js')).default;
-    } finally {
-        event.addListener = originalAdd;
-    }
-    await waitForContentScriptInit(cs);
-    await settleUntilQuiet();
-    return cs.PresetOverlay;
-}
-
-const shownValue = (overlay) => overlay.dropdown.menu.querySelector('[aria-selected="true"]')?.getAttribute('data-value') ?? BLANK;
-const clickOption = (overlay, id) => overlay.dropdown.menu.querySelector(`.dss-preset-option[data-value="${id}"]`).click();
-
-/** What the user sees right now: the selected group id, BLANK for the blank option, or UNMOUNTED when no overlay is in the page. */
-function currentDisplay() {
-    const overlay = cs?.PresetOverlay;
-    if (!overlay?.wrapperEl?.isConnected || !overlay.dropdown?.menu) return UNMOUNTED;
-    return shownValue(overlay);
-}
-
-let samples;
-let isSampling;
-function takeSample(at) {
-    if (isSampling) samples.push({ at, path: location.pathname, shown: currentDisplay(), prefix: cs?.buildInjectionPrefix() ?? '' });
-}
-
-/** Wraps get on both storage areas: each read is delivered STORAGE_LATENCY_MS later, and the screen is sampled right before delivery; returns a restore function. */
-function installSampledStorageLatency() {
-    const areas = [chrome.storage.local, chrome.storage.sync];
-    const names = ['local', 'sync'];
-    const originals = areas.map((area) => area.get);
-    areas.forEach((area, i) => {
-        area.get = function sampledGet(keys, callback) {
-            if (typeof keys === 'function') { callback = keys; keys = null; }
-            storageReads += 1;
-            const delivered = originals[i].call(area, keys).then((result) => new Promise((resolve) => {
-                setTimeout(() => { takeSample(`storage.${names[i]}.get`); resolve(result); }, STORAGE_LATENCY_MS);
-            }));
-            if (callback) { delivered.then(callback); return undefined; }
-            return delivered;
-        };
-    });
-    return () => areas.forEach((area, i) => { area.get = originals[i]; });
-}
-
-const label = (shown) => (shown === BLANK ? '(blank)' : shown);
 const describePrefixSamples = (list) => list.map((s) => s.at + ':' + (s.prefix.includes(GLOBAL_PROMPT) ? 'global' : 'no-global')).join(', ');
-const describeSamples = (list) => list.map((s) => `${s.path.slice(NEW_CHAT.length) || 'new'}@${s.at}:${label(s.shown)}`).join(', ');
-
-/** Focuses a page textarea holding `text`, presses Enter as the user sends a message, and detaches it so later sends find only their own textarea; the returned element keeps the sent value. */
-function pressEnter(text) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-    ta.remove();
-    return ta;
-}
 
 /** Another tab saves `edited` over the stored group with the same id, in both storage areas as seed() stores groups; this tab receives the settings broadcast. */
 async function editInAnotherTab(edited) {
@@ -199,71 +50,26 @@ async function sendFirstMessageWithHeldBind(picked) {
     clickOption(overlay, picked.id);
     await settleUntilQuiet();
     expect(shownValue(overlay), `precondition: ${picked.id} is shown on the new chat before the send`).toBe(picked.id);
-    bindsToHold = 1;
+    holdNextBinds(1);
     const ta = pressEnter('first message');
     expect(ta.value, `precondition: the first send carries ${picked.id}`).toContain(picked.content);
     setPathname(chatPath(CREATED));
     const createdFlow = track(cs.handleChatChange(), 'flow-of-X-ended');
-    await waitForHeldBind();
+    await waitForHeldBind('the created chat');
     return { overlay, createdFlow };
 }
 
 // settleUntilQuiet takes at least 250 ms a round and a case may run several, so the per-case timeout is widened.
 describe('a late auto-bind flow of created chat X writes only for X, not for the chat the user moved to', { timeout: 30000 }, () => {
-    let restoreNotify;
-    let restoreLatency;
-    const originalSendMessage = chrome.runtime.sendMessage;
-
-    beforeEach(() => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-        vi.spyOn(console, 'warn').mockImplementation(() => {});
-        Object.entries(DESKTOP).forEach(([key, value]) => Object.defineProperty(navigator, key, { configurable: true, get: () => value }));
-        restoreNotify = silenceUnchangedWrites();
-        chrome.storage.onChanged.addListener(relaySettingsChanged);
-        chrome.runtime.sendMessage = vi.fn(serviceWorker);
-        restoreLatency = installSampledStorageLatency();
-        bindsToHold = 0;
-        heldBinds = [];
-        addedListeners = [];
-        createdObservers = [];
-        globalThis.MutationObserver = TrackedMutationObserver;
-        samples = [];
-        isSampling = false;
-        cs = null;
-    });
-
-    afterEach(async () => {
-        isSampling = false;
-        // A held BIND would stall the shared StorageManager chat-map queue for the next case.
-        while (heldBinds.length > 0) releaseHeldBind();
-        await settle();
-        if (cs) {
-            // Disable this instance's document-level injection listeners and remove its overlay.
-            Object.assign(cs.state, { isEnabled: false, isInjecting: true });
-            clearTimeout(cs.state.awaitingNewChatUuidTimer);
-            cs.PresetOverlay.unmount();
-            // This instance's body observer calls this method; make it a no-op so the overlay cannot mount into the next case's header.
-            cs.PresetOverlay.scheduleFindAndMount = () => {};
-        }
-        createdObservers.forEach((observer) => observer.disconnect());
-        globalThis.MutationObserver = OriginalMutationObserver;
-        addedListeners.forEach((fn) => chrome.runtime.onMessage.removeListener(fn));
-        chrome.storage.onChanged.removeListener(relaySettingsChanged);
-        restoreLatency();
-        restoreNotify();
-        chrome.runtime.sendMessage = originalSendMessage;
-        Object.keys(DESKTOP).forEach((key) => delete navigator[key]);
-        document.body.innerHTML = '';
-        vi.restoreAllMocks();
-        setPathname('/');
-    });
+    beforeEach(() => setUpCase());
+    afterEach(() => tearDownCase());
 
     // Context change, another existing chat: the user opens unbound chat Y by hand while the auto-bind of X to G is held, and edits the content of G in another tab. Y has no binding, so a send on Y carries no group: before the flow of X resumes (the precondition that the settings broadcast of the edit has cleared the prefix left over from the send on X), right after it resumes, and once Y settles. Y stays unbound and shows the blank option, and X still ends bound to G.
     it('unbound chat Y opened while the auto-bind of X to G is held, G edited in another tab: right after the flow of X resumes, a send on Y still carries no group, Y stays unbound and blank, and X is bound to G', async () => {
         await seed({ settings: { [StorageManager.KEYS.ACTIVE_PRESET_ID]: A.id } });
         const { overlay, createdFlow } = await sendFirstMessageWithHeldBind(G);
 
-        isSampling = true;
+        setSampling(true);
         setPathname(chatPath(OTHER));
         const otherFlow = track(cs.handleChatChange());
         takeSample('after-switch');
@@ -283,7 +89,7 @@ describe('a late auto-bind flow of created chat X writes only for X, not for the
         await otherFlow.promise;
         await settleUntilQuiet();
         takeSample('after-settle');
-        isSampling = false;
+        setSampling(false);
         const afterSettle = pressEnter('message on Y after it settles');
 
         expect(storedMap[CREATED], 'the late flow of X still binds X to the G sent on the new-chat page').toBe(G.id);
@@ -305,7 +111,7 @@ describe('a late auto-bind flow of created chat X writes only for X, not for the
         });
         const { overlay, createdFlow } = await sendFirstMessageWithHeldBind(G_GLOBAL_OFF);
 
-        isSampling = true;
+        setSampling(true);
         setPathname(chatPath(OTHER));
         const otherFlow = track(cs.handleChatChange(), 'flow-of-Y-ended');
         takeSample('after-switch');
@@ -327,7 +133,7 @@ describe('a late auto-bind flow of created chat X writes only for X, not for the
         await otherFlow.promise;
         await settleUntilQuiet();
         takeSample('after-settle');
-        isSampling = false;
+        setSampling(false);
         const afterSettle = pressEnter('message on Y after it settles');
 
         const afterToggle = samples.slice(fromToggle);

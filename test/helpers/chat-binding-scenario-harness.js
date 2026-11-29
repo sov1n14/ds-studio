@@ -1,11 +1,11 @@
 /**
- * Harness of the chat-binding-controller content-script scenario specs that drive navigation the way the page does (created-chat-left-before-bind, held-write-prefix, new-chat-pick-during-navigation, new-chat-pick-writers): the real content script on a happy-dom DeepSeek header, with the trust boundaries below under test control.
+ * Harness of the chat-binding-controller content-script scenario specs that drive navigation the way the page does (created-chat-left-before-bind, held-bind-global-prompt, held-write-prefix, late-auto-bind-scope, new-chat-pick-during-navigation, new-chat-pick-writers): the real content script on a happy-dom DeepSeek header, with the trust boundaries below under test control.
  *
  * Timing control: the SW chat-map writer double commits every write as background/chat-map-routes.js would; after holdNextBinds(n) the next n BINDs are recorded in heldMessages and wait for releaseHeldBind() before they commit. The content script serializes every chat-map read behind its pending chat-map writes, so a held BIND keeps any flow that reads settings in flight for as long as the test needs.
  *
- * Storage reads: chrome.storage.local.get and chrome.storage.sync.get deliver every read STORAGE_LATENCY_MS later. Each read is counted in total (settleUntilQuiet) and per location.pathname at issue time (readsOnPath). While sampling is on (setSampling(true)), each delivery first records what the overlay shows, with location.pathname, in samples (testing-pitfalls "Transient UI State"); a storage delivery is a macrotask boundary where the browser may paint.
+ * Storage reads: chrome.storage.local.get and chrome.storage.sync.get deliver every read STORAGE_LATENCY_MS later. Each read is counted in total (settleUntilQuiet) and per location.pathname at issue time (readsOnPath). While sampling is on (setSampling(true)), each delivery first records what the overlay shows and the prefix a send would carry (buildInjectionPrefix), with location.pathname, in samples (testing-pitfalls "Transient UI State"); a storage delivery is a macrotask boundary where the browser may paint.
  *
- * Test state: cs, storedMap, heldBinds, heldMessages, readsOnPath and samples are live ES module bindings that setUpCase() resets; a spec reads them and changes the hold and sampling controls only through holdNextBinds() and setSampling(), because an ES module import cannot be assigned.
+ * Test state: cs, storedMap, heldBinds, heldMessages, readsOnPath and samples are live ES module bindings. setUpCase() resets cs, heldBinds, heldMessages, readsOnPath and samples; only seedChatMap() and the SW double set storedMap, so each spec calls seedChatMap() (directly or through seed()) before it loads the content script. A spec reads them and changes the hold and sampling controls only through holdNextBinds() and setSampling(), because an ES module import cannot be assigned.
  *
  * Mocked trust boundaries only: in-memory chrome.storage with real Chrome onChanged semantics and a fixed read latency, the SW settings relay, the SW chat-map writer (promise-form sendMessage) and navigator (device profile). Every content module is real.
  */
@@ -25,6 +25,9 @@ const preset = (id, content) => ({ id, name: id, content, createdAt: 1, updatedA
 export const A = preset('preset-A', 'PREFIX-A');
 export const B = preset('preset-B', 'PREFIX-B');
 export const G = preset('preset-G', 'PREFIX-G');
+// G has no own globalPromptEnabled field, so it counts as on; G_GLOBAL_OFF turns the global prompt of the group itself off.
+export const G_GLOBAL_OFF = { ...G, globalPromptEnabled: false };
+export const GLOBAL_PROMPT = 'GLOBAL-INSTRUCTION';
 // Real Edge install on a non-touch Windows desktop, so Enter takes the desktop send path.
 const DESKTOP = { maxTouchPoints: 0, platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36 Edg/154.0.0.0' };
 // Fixed latency (ms) of every storage read, modelling the async chrome.storage round trip.
@@ -78,10 +81,10 @@ export const releaseHeldBind = () => heldBinds.shift()();
 /** Waits until the SW double holds a BIND; throws naming `what` when none arrives. */
 export const waitForHeldBind = (what) => waitUntil(() => heldBinds.length > 0, `waitForHeldBind: ${what} never dispatched a BIND to the service worker.`);
 
-/** Writes the groups A, B and G, each with its own prefix, plus `settings`, to both storage areas, with the master switch on and the global prompt off. */
-export async function seedPresets(settings = {}) {
-    const items = { isEnabled: true, globalPromptEnabled: false, dsPresetIndex: [A.id, B.id, G.id], ...settings };
-    [A, B, G].forEach((p) => { items[`dsPreset_${p.id}`] = p; });
+/** Writes `presets` (by default the groups A, B and G, each with its own prefix) plus `settings` to both storage areas, with the master switch on and the global prompt off unless `settings` overrides them. */
+export async function seedPresets(settings = {}, presets = [A, B, G]) {
+    const items = { isEnabled: true, globalPromptEnabled: false, dsPresetIndex: presets.map((p) => p.id), ...settings };
+    presets.forEach((p) => { items[`dsPreset_${p.id}`] = p; });
     await chrome.storage.local.set(items);
     await chrome.storage.sync.set(items);
 }
@@ -90,6 +93,12 @@ export async function seedPresets(settings = {}) {
 export async function seedChatMap(map = {}) {
     storedMap = { ...map };
     await writeChatMapLayout([chrome.storage.sync, chrome.storage.local], StorageManager.KEYS, [storedMap]);
+}
+
+/** Seeds `presets` and `settings` as seedPresets does, then an empty chat-map as seedChatMap does. */
+export async function seed({ presets, settings }) {
+    await seedPresets(settings, presets);
+    await seedChatMap();
 }
 
 export function appendHeader() {
@@ -165,7 +174,7 @@ export let samples;
 let isSampling;
 export const setSampling = (isOn) => { isSampling = isOn; };
 export function takeSample(at) {
-    if (isSampling) samples.push({ at, path: location.pathname, shown: currentDisplay() });
+    if (isSampling) samples.push({ at, path: location.pathname, shown: currentDisplay(), prefix: cs?.buildInjectionPrefix() ?? '' });
 }
 
 const label = (shown) => (shown === BLANK ? '(blank)' : shown);
