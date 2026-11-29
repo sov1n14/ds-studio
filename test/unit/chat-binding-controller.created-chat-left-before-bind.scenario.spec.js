@@ -1,153 +1,27 @@
-// 254 行：約 170 行是 content script 載入、SW chat-map writer 替身、依路徑計數的 storage 延遲、觀察器保留與 beforeEach/afterEach 清理的測試支架，複製自 chat-binding-controller.held-write-prefix.scenario.spec.js（該檔私有）；本單元只允許新增這個情境檔，抽成共用 helper 不在範圍內，兩個案例共用同一支架，拆檔只會複製支架。
 /**
  * 情境（content script 接線）：使用者在新對話頁選群組 G 並送出第一則訊息，網址移到 DeepSeek 建立的對話 X；X 的綁定流程才剛發出第一個 storage 讀取，使用者就點回新對話頁。
  *
  * 需求：docs/FEATURES.md「Conversation-Bound Prompt Groups」（新對話送出第一則訊息後，自動把當時選的群組綁到新對話 UUID；切換對話時下拉選單切到綁定的群組）與 docs/spec/01-prompt-system.md「UUID Conversation-Bound Prompt Groups」（Auto-binding on first message：送出時在無 UUID 頁面所選的群組綁到新 UUID；New tab isolation：新對話頁顯示空白，或仍存在的釘選群組）。推得的規則：送出當下所選的 G 屬於 X，使用者離開 X 的時機不得讓 X 失去綁定；回到的新對話頁是另一個新對話，顯示空白（或釘選群組），送出不帶 G；重新打開 X 時顯示 G，送出帶 G。
  *
- * 時序控制：storage 替身讓每次讀取延遲 STORAGE_LATENCY_MS 才交付，並依發出讀取時的 pathname 計數；測試等到 X 的路徑上出現第一個讀取（X 的綁定流程已開始、尚未讀完）就導覽回新對話頁。導覽方式依頁面實際行為：頁面自己的 pushState（不送 popstate），再由 body DOM 變動讓 body 觀察器發現網址已換；不直接呼叫 handleChatChange。
+ * 時序控制：storage 替身讓每次讀取延遲固定時間才交付，並依發出讀取時的 pathname 計數；測試等到 X 的路徑上出現第一個讀取（X 的綁定流程已開始、尚未讀完）就導覽回新對話頁。導覽方式依頁面實際行為：頁面自己的 pushState（不送 popstate），再由 body DOM 變動讓 body 觀察器發現網址已換；不直接呼叫 handleChatChange。
  *
  * 回到新對話頁後的送出會讓 DeepSeek 建立另一個對話 Z，所以測試接著導覽到 Z，再重新打開 X；否則重新打開 X 會被當成第二次送出建立的對話。
  *
- * 只模擬信任邊界：記憶體版 chrome.storage（真實 Chrome onChanged 語意與固定讀取延遲）、SW 設定轉送、SW chat-map writer（promise 形式 sendMessage）與 navigator（裝置設定檔）；所有 content 模組皆為真實模組。
+ * 支架：content script 載入、SW chat-map writer 替身、依路徑計數的 storage 延遲、觀察器保留、每個案例的建立與清理，以及只模擬信任邊界的說明，都在共用的 test/helpers/chat-binding-scenario-harness.js；本檔只保留本情境的對話 UUID、種子資料與步驟。
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import fs from 'fs';
-import path from 'path';
-import '../../utils/storage-manager.js';
-import { setPathname } from '../helpers/set-pathname.js';
-import { writeChatMapLayout } from '../helpers/chat-map-writer-harness.js';
-import { relaySettingsChanged, silenceUnchangedWrites } from '../helpers/chrome-storage-change-events.js';
-import { waitForContentScriptInit } from '../helpers/content-script-init-probe.js';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import {
+    NEW_CHAT, chatPath, A, G, BLANK, wait, settleUntilQuiet, storedMap, readsOnPath, seedPresets, seedChatMap,
+    appendHeader, cs, loadContentScript, navigate, shownValue, clickOption, pressEnter, setUpCase, tearDownCase,
+} from '../helpers/chat-binding-scenario-harness.js';
 
-const HEADER_HTML = fs.readFileSync(path.resolve(__dirname, '../fixtures/ds-snapshots/conversation-header.html'), 'utf8');
-const NEW_CHAT = '/a/chat/s';
 const X = 'cccccccc-3333-3333-3333-333333333333';
 const Z = 'eeeeeeee-5555-5555-5555-555555555555';
-const chatPath = (uuid) => `${NEW_CHAT}/${uuid}`;
-const preset = (id, content) => ({ id, name: id, content, createdAt: 1, updatedAt: 1 });
-const A = preset('preset-A', 'PREFIX-A');
-const B = preset('preset-B', 'PREFIX-B');
-const G = preset('preset-G', 'PREFIX-G');
-// 非觸控 Windows 桌機上的真實 Edge，Enter 走桌機送出路徑。
-const DESKTOP = { maxTouchPoints: 0, platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36 Edg/154.0.0.0' };
-// 每次 storage 讀取的固定延遲（ms），模擬 chrome.storage 的非同步往返。
-const STORAGE_LATENCY_MS = 5;
-const BLANK = '';
-
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const settle = async () => { await wait(250); for (let i = 0; i < 30; i++) await wait(0); };
-let storageReads = 0;
-// 依發出讀取時的 location.pathname 計數。
-let readsOnPath = {};
-/** 重複 settle，直到一整輪沒有任何 storage 讀取；最多 20 輪。 */
-async function settleUntilQuiet() {
-    for (let round = 0; round < 20; round++) {
-        const before = storageReads;
-        await settle();
-        if (storageReads === before) return;
-    }
-    throw new Error('settleUntilQuiet: storage reads kept arriving for 20 settle rounds; the content script never went quiet.');
-}
-
-let storedMap;
-/** SW chat-map writer 替身：如 background/chat-map-routes.js 般立即提交每個寫入。 */
-async function serviceWorker(msg) {
-    if (!Object.values(DSS_CHAT_MAP_MSG).includes(msg?.type)) return undefined;
-    const next = { ...storedMap };
-    if (msg.type === DSS_CHAT_MAP_MSG.BIND) next[msg.uuid] = msg.presetId;
-    if (msg.type === DSS_CHAT_MAP_MSG.UNBIND) delete next[msg.uuid];
-    storedMap = next;
-    await writeChatMapLayout([chrome.storage.sync, chrome.storage.local], StorageManager.KEYS, [next]);
-    return { ok: true, map: { ...next } };
-}
 
 /** 寫入 A、B、G 三個各有前綴的群組，作用中群組為 A，全域提示關閉，chat-map 為空；pinned 為釘選群組 id 或空字串。 */
 async function seed({ pinned = '' } = {}) {
-    const items = { isEnabled: true, globalPromptEnabled: false, dsPresetIndex: [A.id, B.id, G.id], [StorageManager.KEYS.ACTIVE_PRESET_ID]: A.id, [StorageManager.KEYS.PINNED_PRESET_ID]: pinned };
-    [A, B, G].forEach((p) => { items[`dsPreset_${p.id}`] = p; });
-    await chrome.storage.local.set(items);
-    await chrome.storage.sync.set(items);
-    storedMap = {};
-    await writeChatMapLayout([chrome.storage.sync, chrome.storage.local], StorageManager.KEYS, [storedMap]);
-}
-
-function appendHeader() {
-    const holder = document.createElement('div');
-    holder.innerHTML = HEADER_HTML;
-    return document.body.appendChild(holder.firstElementChild);
-}
-
-let cs;
-let addedListeners;
-let createdObservers;
-const OriginalMutationObserver = globalThis.MutationObserver;
-/** 只在 observe() 期間代替 WeakRef 的強參考。 */
-class StrongRef { constructor(value) { this.value = value; } deref() { return this.value; } }
-/** 記錄每個觀察器供 afterEach 中斷，避免舊實例回應下一個案例的 DOM 變動。happy-dom 16 在 observe() 內以 WeakRef 包住一個沒有其他參考的箭頭函式，GC 一跑 body 觀察器就不再觸發；瀏覽器在節點仍被觀察時保留觀察器，所以 observe() 期間改用強參考。 */
-class TrackedMutationObserver extends OriginalMutationObserver {
-    constructor(callback) {
-        super(callback);
-        createdObservers.push(this);
-    }
-
-    observe(target, options) {
-        const OriginalWeakRef = globalThis.WeakRef;
-        globalThis.WeakRef = StrongRef;
-        try { super.observe(target, options); } finally { globalThis.WeakRef = OriginalWeakRef; }
-    }
-}
-/** 在 pathname 上載入 content-script.js，等 initSettings() 完成，再等頁面安靜。 */
-async function loadContentScript(pathname) {
-    setPathname(pathname);
-    const event = chrome.runtime.onMessage;
-    const originalAdd = event.addListener;
-    event.addListener = (fn) => { addedListeners.push(fn); originalAdd(fn); };
-    try {
-        vi.resetModules();
-        cs = (await import('../../content/content-script.js')).default;
-    } finally {
-        event.addListener = originalAdd;
-    }
-    await waitForContentScriptInit(cs);
-    await settleUntilQuiet();
-    return cs.PresetOverlay;
-}
-
-/** 依頁面方式導覽：頁面自己的 pushState（無 popstate），隨後的 body DOM 變動讓 body 觀察器發現網址已換。 */
-function navigate(pathname) {
-    window.history.pushState({}, '', pathname);
-    document.body.appendChild(document.createElement('div'));
-}
-
-const shownValue = (overlay) => overlay.dropdown.menu.querySelector('[aria-selected="true"]')?.getAttribute('data-value') ?? BLANK;
-const clickOption = (overlay, id) => overlay.dropdown.menu.querySelector(`.dss-preset-option[data-value="${id}"]`).click();
-
-/** 兩個 storage 區的 get 都延遲 STORAGE_LATENCY_MS 才交付，並依發出時的 pathname 計數；回傳還原函式。 */
-function installStorageLatency() {
-    const areas = [chrome.storage.local, chrome.storage.sync];
-    const originals = areas.map((area) => area.get);
-    areas.forEach((area, i) => {
-        area.get = function delayedGet(keys, callback) {
-            if (typeof keys === 'function') { callback = keys; keys = null; }
-            storageReads += 1;
-            readsOnPath[location.pathname] = (readsOnPath[location.pathname] ?? 0) + 1;
-            const delivered = originals[i].call(area, keys).then((result) => new Promise((resolve) => setTimeout(() => resolve(result), STORAGE_LATENCY_MS)));
-            if (callback) { delivered.then(callback); return undefined; }
-            return delivered;
-        };
-    });
-    return () => areas.forEach((area, i) => { area.get = originals[i]; });
-}
-
-/** 讓一個含 text 的 textarea 取得焦點並按 Enter 送出，之後移除；回傳的元素保留送出的值。 */
-function pressEnter(text) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-    ta.remove();
-    return ta;
+    await seedPresets({ [StorageManager.KEYS.ACTIVE_PRESET_ID]: A.id, [StorageManager.KEYS.PINNED_PRESET_ID]: pinned });
+    await seedChatMap();
 }
 
 /** 等到 pathname 上出現第一個 storage 讀取；逾時則拋錯。 */
@@ -191,46 +65,8 @@ async function sendOnNewChatThenReopenX() {
 
 // settleUntilQuiet 每輪至少 250 ms，一個案例會跑好幾輪，所以放寬逾時。
 describe('a created chat the user leaves before its bind flow binds it still binds to the group picked at the send', { timeout: 30000 }, () => {
-    let restoreNotify;
-    let restoreLatency;
-    const originalSendMessage = chrome.runtime.sendMessage;
-
-    beforeEach(() => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-        vi.spyOn(console, 'warn').mockImplementation(() => {});
-        Object.entries(DESKTOP).forEach(([key, value]) => Object.defineProperty(navigator, key, { configurable: true, get: () => value }));
-        restoreNotify = silenceUnchangedWrites();
-        chrome.storage.onChanged.addListener(relaySettingsChanged);
-        chrome.runtime.sendMessage = vi.fn(serviceWorker);
-        restoreLatency = installStorageLatency();
-        readsOnPath = {};
-        addedListeners = [];
-        createdObservers = [];
-        globalThis.MutationObserver = TrackedMutationObserver;
-        cs = null;
-    });
-
-    afterEach(async () => {
-        await settle();
-        if (cs) {
-            // 停用本實例的 document 層注入監聽並卸載浮動選單；body 觀察器呼叫的重掛改為 no-op。
-            Object.assign(cs.state, { isEnabled: false, isInjecting: true });
-            clearTimeout(cs.state.awaitingNewChatUuidTimer);
-            cs.PresetOverlay.unmount();
-            cs.PresetOverlay.scheduleFindAndMount = () => {};
-        }
-        createdObservers.forEach((observer) => observer.disconnect());
-        globalThis.MutationObserver = OriginalMutationObserver;
-        addedListeners.forEach((fn) => chrome.runtime.onMessage.removeListener(fn));
-        chrome.storage.onChanged.removeListener(relaySettingsChanged);
-        restoreLatency();
-        restoreNotify();
-        chrome.runtime.sendMessage = originalSendMessage;
-        Object.keys(DESKTOP).forEach((key) => delete navigator[key]);
-        document.body.innerHTML = '';
-        vi.restoreAllMocks();
-        setPathname('/');
-    });
+    beforeEach(() => setUpCase());
+    afterEach(() => tearDownCase());
 
     // 無釘選群組：回到的新對話頁顯示空白、送出不帶群組；釘選 A：回到的新對話頁顯示 A、送出帶 A。兩者 X 都綁到 G，重新打開 X 顯示 G、送出帶 G。
     it.each([
