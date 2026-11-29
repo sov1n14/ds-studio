@@ -1,4 +1,4 @@
-// 405 lines: pure constant mapping table — every selector targets DeepSeek's DOM and rotates together on upstream UI updates; splitting would scatter co-dependent selectors across files and multiply the cost of each DeepSeek class-name rotation
+// 408 lines: pure constant mapping table — every selector targets DeepSeek's DOM and rotates together on upstream UI updates; splitting would scatter co-dependent selectors across files and multiply the cost of each DeepSeek class-name rotation
 /**
  * DS studio — Shared DOM Selector Constants
  *
@@ -96,6 +96,9 @@
 
     /** 程式碼區塊容器 class（以 includes 比對） */
     const CODE_BLOCK_CLASS = 'md-code-block';
+
+    /** 程式碼區塊 banner（語言標籤與複製、下載按鈕的容器），由程式碼區塊 class 組合 */
+    const CODE_BLOCK_BANNER_SELECTOR = '.' + CODE_BLOCK_CLASS + '-banner';
 
     /** 主輸入框 textarea（僅匹配主輸入框；訊息編輯框開啟時頁面另有 textarea，故不可用通用標籤選擇器） */
     const INPUT_TEXTAREA_SELECTOR = MAIN_TEXTAREA_SELECTOR;
@@ -355,7 +358,7 @@
         INPUT_TEXTAREA_SELECTOR, ANY_TEXTAREA_SELECTOR, ROLE_BUTTON_DIV_SELECTOR,
         TOGGLE_BUTTON_SELECTOR, TOGGLE_BUTTON_FALLBACK_SELECTOR,
         RETRY_BUTTON_SELECTOR, CONTINUE_BUTTON_SELECTOR, CONTINUE_BUTTON_FALLBACK_SELECTOR,
-        FLOATING_POSITION_WRAPPER_SELECTOR, CODE_BLOCK_CLASS,
+        FLOATING_POSITION_WRAPPER_SELECTOR, CODE_BLOCK_CLASS, CODE_BLOCK_BANNER_SELECTOR,
         THINK_BLOCK_CLASS, THINK_BLOCK_SELECTOR,
         THINK_SEPARATOR_CLASS, THINK_SEPARATOR_SELECTOR,
         THINK_HEADER_CLASS, THINK_HEADER_TOGGLE_SELECTOR, THINK_SPACER_CLASS,

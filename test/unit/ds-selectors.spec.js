@@ -43,8 +43,8 @@ function hasBalancedBrackets(selector) {
 }
 
 describe('DSSelectors — export shape', () => {
-    it('exports exactly 96 keys (guards accidental export removal)', () => {
-        expect(Object.keys(S)).toHaveLength(96);
+    it('exports exactly 97 keys (guards accidental export removal)', () => {
+        expect(Object.keys(S)).toHaveLength(97);
     });
     it('does not export the rejected websearch hash classes (ARCHITECTURE.md rejected signals)', () => {
         expect(S).not.toHaveProperty('WEBSEARCH_TOGGLE_CLASS');
@@ -128,5 +128,29 @@ describe('DSSelectors — floating button bar on real markup', () => {
         expect(matches).toHaveLength(1);
         expect(matches[0].tagName).toBe('DIV');
         expect(matches[0]).toBe(nativeButton.parentElement);
+    });
+});
+
+/**
+ * The code-block banner holds the language label and the copy and download buttons; auto-copy finds the copy button inside it and the Markdown export reads the language from it.
+ * Captured markup: div.md-code-block > div.md-code-block-banner-wrap > div.md-code-block-banner > (label cell, button cell), then the pre and two svgs as siblings of the wrap.
+ * The expected banner is located by position from the block's only pre, never through the selector under test.
+ */
+describe('DSSelectors — code block banner on real markup', () => {
+    const FIXTURE = path.resolve(__dirname, '../fixtures/ds-snapshots/think-open-message.html');
+
+    it('CODE_BLOCK_BANNER_SELECTOR matches exactly the banner: not its wrapper, not the code block, not the pre beside it', () => {
+        document.body.innerHTML = fs.readFileSync(FIXTURE, 'utf8');
+        const pres = document.getElementsByTagName('pre');
+        expect(pres, 'fixture holds one code block with one pre').toHaveLength(1);
+        const block = pres[0].parentElement;
+        const wrap = block.firstElementChild;
+        const banner = wrap.firstElementChild;
+        expect(wrap.contains(pres[0]), 'fixture: the pre sits beside the banner wrapper, not inside it').toBe(false);
+        expect(banner.querySelectorAll('[role="button"]'), 'fixture: the banner holds the copy and download buttons').toHaveLength(2);
+        expect(document.querySelectorAll('[role="button"]').length, 'fixture: another role=button lives outside the code block').toBeGreaterThan(2);
+
+        expect(Array.from(document.querySelectorAll(S.CODE_BLOCK_BANNER_SELECTOR)), 'the selector resolves to the banner alone on the whole message').toEqual([banner]);
+        expect(block.querySelector(S.CODE_BLOCK_BANNER_SELECTOR), 'a lookup scoped to the code block finds its banner').toBe(banner);
     });
 });

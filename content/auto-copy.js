@@ -20,7 +20,7 @@
     const _Keys = globalThis.__DS_StorageManager_keys?.KEYS;
 
     // 程式碼區塊複製按鈕：banner 內的第一個 role="button" div（第二個為下載），由既有常數組合
-    const CODE_COPY_BUTTON_SELECTOR = '.' + _Selectors.CODE_BLOCK_CLASS + '-banner '
+    const CODE_COPY_BUTTON_SELECTOR = _Selectors.CODE_BLOCK_BANNER_SELECTOR + ' '
         + _Selectors.ROLE_BUTTON_DIV_SELECTOR + ':first-of-type';
 
     const AutoCopy = {
