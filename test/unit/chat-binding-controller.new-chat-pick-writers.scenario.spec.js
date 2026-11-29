@@ -6,9 +6,9 @@
  * 案例 1（popup 寫入者）：依 popup 在新對話頁的實際步驟（沒有對話 UUID 所以不綁定、儲存 activePresetId、再送 ACTIVE_PRESET_CHANGED 給分頁），訊息經 content script 自己註冊的 chrome.runtime.onMessage 監聽送達；選取發生在導覽流程讀設定、而讀取排在持住的 BIND 之後的期間。
  * 案例 2（選取落在釘選預選的寫入期間）：有釘選 A、讀設定期間沒有選取；導覽流程把 A 寫成 activePresetId 時，儲存區替身持住 chrome.storage.sync.set 的這筆寫入，期間在浮動選單選 G，再放行。
  *
- * 取樣（testing-pitfalls「Transient UI State」）：chrome.storage.local.get 與 chrome.storage.sync.get 每次讀取延遲固定時間交付，交付前記錄浮動選單顯示的群組與 location.pathname；取樣從選取 G 的那一刻開始。
+ * 取樣（testing-pitfalls「Transient UI State」）：取樣從選取 G 的那一刻開始；取樣機制見共用 harness。
  *
- * 支架：content script 載入、持住 BIND 的 SW chat-map writer 替身、storage 延遲與取樣、觀察器保留、每個案例的建立與清理，以及只模擬信任邊界的說明，都在共用的 test/helpers/chat-binding-scenario-harness.js；本檔另外模擬兩個信任邊界：可持住 activePresetId 寫入的 chrome.storage.sync.set，以及 popup 送往分頁的訊息。
+ * 支架在共用的 test/helpers/chat-binding-scenario-harness.js；本檔另外模擬兩個信任邊界：可持住 activePresetId 寫入的 chrome.storage.sync.set，以及 popup 送往分頁的訊息。
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {

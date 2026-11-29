@@ -5,9 +5,9 @@
  *
  * 時序控制：使用者先在對話 Y 選 B，SW chat-map writer 替身持住這個 BIND；content script 的 chat-map 讀取排在未完成的寫入之後，所以導覽到新對話頁的流程卡在讀設定，G 正好在這段期間被選。持有的 BIND 只是把時間窗撐開，讓競態可重現。導覽方式依頁面實際行為：頁面自己的 pushState（不送 popstate），再由 body DOM 變動讓 body 觀察器發現網址已換；不直接呼叫 handleChatChange，以免多跑一次流程。
  *
- * 取樣（testing-pitfalls「Transient UI State」）：chrome.storage.local.get 與 chrome.storage.sync.get 每次讀取延遲固定時間交付，交付前記錄浮動選單顯示的群組與 location.pathname；取樣從選取 G 的那一刻開始。
+ * 取樣（testing-pitfalls「Transient UI State」）：取樣從選取 G 的那一刻開始；取樣機制見共用 harness。
  *
- * 支架：content script 載入、持住 BIND 的 SW chat-map writer 替身、storage 延遲與取樣、觀察器保留、每個案例的建立與清理，以及只模擬信任邊界的說明，都在共用的 test/helpers/chat-binding-scenario-harness.js；本檔只保留本情境的對話 UUID、種子資料與步驟。
+ * 支架在共用的 test/helpers/chat-binding-scenario-harness.js；本檔只保留本情境的對話 UUID、種子資料與步驟。
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {

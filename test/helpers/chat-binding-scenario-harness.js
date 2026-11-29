@@ -154,7 +154,7 @@ export function pressEnter(text) {
     return ta;
 }
 
-/** What the user sees right now: the selected group id, BLANK for the blank option, or UNMOUNTED when no overlay is in the page. */
+/** What the user sees right now: the selected group id, BLANK for the blank option, or '<unmounted>' when no overlay is in the page. */
 function currentDisplay() {
     const overlay = cs?.PresetOverlay;
     if (!overlay?.wrapperEl?.isConnected || !overlay.dropdown?.menu) return '<unmounted>';

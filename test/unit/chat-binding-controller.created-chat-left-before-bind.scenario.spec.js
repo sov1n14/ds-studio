@@ -3,11 +3,11 @@
  *
  * 需求：docs/FEATURES.md「Conversation-Bound Prompt Groups」（新對話送出第一則訊息後，自動把當時選的群組綁到新對話 UUID；切換對話時下拉選單切到綁定的群組）與 docs/spec/01-prompt-system.md「UUID Conversation-Bound Prompt Groups」（Auto-binding on first message：送出時在無 UUID 頁面所選的群組綁到新 UUID；New tab isolation：新對話頁顯示空白，或仍存在的釘選群組）。推得的規則：送出當下所選的 G 屬於 X，使用者離開 X 的時機不得讓 X 失去綁定；回到的新對話頁是另一個新對話，顯示空白（或釘選群組），送出不帶 G；重新打開 X 時顯示 G，送出帶 G。
  *
- * 時序控制：storage 替身讓每次讀取延遲固定時間才交付，並依發出讀取時的 pathname 計數；測試等到 X 的路徑上出現第一個讀取（X 的綁定流程已開始、尚未讀完）就導覽回新對話頁。導覽方式依頁面實際行為：頁面自己的 pushState（不送 popstate），再由 body DOM 變動讓 body 觀察器發現網址已換；不直接呼叫 handleChatChange。
+ * 時序控制：測試用 readsOnPath 等到 X 的路徑上出現第一個讀取（X 的綁定流程已開始、尚未讀完）就導覽回新對話頁；讀取的延遲與計數方式見共用 harness。導覽方式依頁面實際行為：頁面自己的 pushState（不送 popstate），再由 body DOM 變動讓 body 觀察器發現網址已換；不直接呼叫 handleChatChange。
  *
  * 回到新對話頁後的送出會讓 DeepSeek 建立另一個對話 Z，所以測試接著導覽到 Z，再重新打開 X；否則重新打開 X 會被當成第二次送出建立的對話。
  *
- * 支架：content script 載入、SW chat-map writer 替身、依路徑計數的 storage 延遲、觀察器保留、每個案例的建立與清理，以及只模擬信任邊界的說明，都在共用的 test/helpers/chat-binding-scenario-harness.js；本檔只保留本情境的對話 UUID、種子資料與步驟。
+ * 支架在共用的 test/helpers/chat-binding-scenario-harness.js；本檔只保留本情境的對話 UUID、種子資料與步驟。
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {

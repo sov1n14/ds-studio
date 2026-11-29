@@ -7,7 +7,7 @@
  *
  * 只斷言持有期間的送出與顯示；放行後只斷言 SW 提交的對應表。對照組（不持住 BIND）證明持有是造成差異的原因。
  *
- * 支架：content script 載入、持住 BIND 的 SW chat-map writer 替身、storage 延遲、觀察器保留、每個案例的建立與清理，以及只模擬信任邊界的說明，都在共用的 test/helpers/chat-binding-scenario-harness.js；本檔只保留本情境的對話 UUID、種子資料與步驟。
+ * 支架在共用的 test/helpers/chat-binding-scenario-harness.js；本檔只保留本情境的對話 UUID、種子資料與步驟。
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
