@@ -4,7 +4,7 @@
  * Requirement:
  *   1. `<root>/test/node_modules` is a real directory -> the preflight passes and the script proceeds to spawn Stryker as before.
  *   2. `<root>/test/node_modules` is a directory link (junction on Windows, symlink elsewhere) -> the script stops before spawning Stryker, exits non-zero, and prints the remediation of stryker-preflight.mjs (the message names test/node_modules and has a remediation clause starting with "Run" that names `npm ci` and test/).
- *   3. `<root>/test/node_modules` does not exist -> same outcome as 2, although loading the vitest config already needs `vitest/config` from test/node_modules, so the preflight runs before the config loads.
+ *   3. `<root>/test/node_modules` does not exist -> same outcome as 2.
  *   4. `--plan` runs no Stryker, so the preflight never blocks it.
  *
  * The script-level cases run a copy of test/scripts inside a temp repo (the script derives ROOT from its own location) with a fake `npx` first on PATH, so no case ever starts a real Stryker run; the fake records that it was spawned.
@@ -120,8 +120,8 @@ describe('checkTestNodeModules(root)', () => {
 
 /**
  * 在 repo 內放一份 test/scripts 與能算出計畫的最小設定，並在 `<tmp>/fakebin` 放一個記錄自己被呼叫的假 npx。
- * 設定檔像真的 test/stryker-vitest.config.js 一樣從 `vitest/config` 匯入，而 vitest 只能經 test/node_modules 解析（暫存目錄的祖先路徑沒有 node_modules），所以 test/node_modules 不存在時載入設定會失敗。
- * `isConfigImportFree` 為真時設定檔不匯入任何東西，供只驗證前置檢查不擋 `--plan` 的案例使用。
+ * 設定檔像真的 test/stryker-vitest.config.js 一樣從 `vitest/config` 匯入，原因見 test/scripts/stryker-scoped.mjs 的前置檢查註解。
+ * `isConfigImportFree` 為真時設定檔不匯入任何東西。
  */
 function makeScriptRepo(kind, { isConfigImportFree = false } = {}) {
     const root = makeRepo(kind);

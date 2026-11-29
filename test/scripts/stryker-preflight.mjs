@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const REMEDIATION = 'Run `npm ci` in test/ to create a real node_modules directory.';
 
 /**
- * 檢查 `<root>/test/node_modules` 是否為真實目錄；stryker-scoped.mjs 在 `--plan` 以外以自己的 ROOT 呼叫，結果為 `ok: false` 時在啟動 Stryker 前停止。
+ * 檢查 `<root>/test/node_modules` 是否為真實目錄。
  * @param {string} root 絕對的 repo 根目錄路徑
  * @returns {{ ok: true } | { ok: false, message: string }} 是真實目錄回傳 `{ ok: true }`，否則回傳含補救說明的 message；永不拋出
  */
