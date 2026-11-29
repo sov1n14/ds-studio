@@ -11,6 +11,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dropExcluded, evaluateGate, findSpecsReaching, parseChangedRanges, selectSpecs, toMutateArgs } from './mutation-scope.mjs';
+import { checkTestNodeModules } from './stryker-preflight.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SOURCE_DIRS = ['popup', 'background', 'content', 'utils', 'offscreen'];
@@ -116,6 +117,12 @@ async function main() {
     console.log(`Mutate (${mutateArgs.length}):\n${mutateArgs.join('\n')}`);
     console.log(`Specs (${reaching.length}):\n${reaching.join('\n')}`);
     if (options.isPlan) return 0;
+
+    const preflight = checkTestNodeModules(ROOT);
+    if (!preflight.ok) {
+        console.error(preflight.message);
+        return 1;
+    }
 
     const startedAt = Date.now();
     const run = spawnSync('npx', ['--prefix', 'test', 'stryker', 'run', 'test/stryker.scoped.config.mjs'], {
