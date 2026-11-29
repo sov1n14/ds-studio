@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
-    NEW_CHAT, chatPath, A, B, G, BLANK, settleUntilQuiet, storedMap, heldBinds, heldMessages, holdNextBinds, releaseHeldBind, waitForHeldBind,
+    CASE_OPTIONS, NEW_CHAT, chatPath, A, B, G, BLANK, settleUntilQuiet, storedMap, heldBinds, heldMessages, holdNextBinds, releaseHeldBind, waitForHeldBind,
     seedPresets, seedChatMap, appendHeader, cs, loadContentScript, navigate, shownValue, clickOption, pressEnter, setUpCase, tearDownCase,
 } from '../helpers/chat-binding-scenario-harness.js';
 
@@ -65,8 +65,7 @@ async function openChatYAndSend() {
     return pressEnter('message on Y');
 }
 
-// settleUntilQuiet 每輪至少 250 ms，一個案例會跑好幾輪，所以放寬逾時。
-describe('the sent prefix follows the shown group while a chat-map BIND is held', { timeout: 30000 }, () => {
+describe('the sent prefix follows the shown group while a chat-map BIND is held', CASE_OPTIONS, () => {
     beforeEach(() => setUpCase());
     afterEach(() => tearDownCase());
 

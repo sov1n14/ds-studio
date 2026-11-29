@@ -12,7 +12,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
-    NEW_CHAT, chatPath, A, B, G, settleUntilQuiet, waitUntil, storedMap, heldBinds, holdNextBinds, releaseHeldBind, seedPresets, seedChatMap, appendHeader,
+    CASE_OPTIONS, NEW_CHAT, chatPath, A, B, G, settleUntilQuiet, waitUntil, storedMap, heldBinds, holdNextBinds, releaseHeldBind, seedPresets, seedChatMap, appendHeader,
     cs, loadContentScript, navigate, shownValue, clickOption, pressEnter, samples, setSampling, takeSample, describeSamples, setUpCase, tearDownCase,
 } from '../helpers/chat-binding-scenario-harness.js';
 
@@ -76,8 +76,7 @@ function expectPickedGKept(overlay, { onNewChat, onCreatedChat, firstSend }, how
     expect(shownValue(overlay), 'the created chat Z ends showing G').toBe(G.id);
 }
 
-// settleUntilQuiet 每輪至少 250 ms，一個案例會跑好幾輪，所以放寬逾時。
-describe('a group picked on the new-chat page by either writer during the navigation flow is kept', { timeout: 30000 }, () => {
+describe('a group picked on the new-chat page by either writer during the navigation flow is kept', CASE_OPTIONS, () => {
     let restoreActiveIdWrite;
 
     beforeEach(() => {

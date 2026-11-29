@@ -42,6 +42,8 @@ const DESKTOP = { maxTouchPoints: 0, platform: 'Win32', userAgent: 'Mozilla/5.0 
 // Fixed latency (ms) of every storage read, modelling the async chrome.storage round trip.
 const STORAGE_LATENCY_MS = 5;
 export const BLANK = '';
+// settleUntilQuiet takes at least 250 ms a round and a case may run several, so the per-case timeout is widened; every spec of this harness passes CASE_OPTIONS to describe().
+export const CASE_OPTIONS = { timeout: 30000 };
 
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const settle = async () => { await wait(250); for (let i = 0; i < 30; i++) await wait(0); };

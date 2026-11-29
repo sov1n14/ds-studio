@@ -9,12 +9,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import '../../utils/storage-manager.js';
 import { setPathname } from '../helpers/set-pathname.js';
 import {
-    A, G, BLANK, CREATED, FAILURE_MODES, NEW_CHAT, OTHER, appendHeader, binds, chatPath, clickOption, cs, describeSamples, failedOps, failureOf, heldReads, holdSettingsReads, loadContentScript,
-    opsToFail, otherTabPicks, pressEnter, releaseHeldReads, samples, seed, setSampling, settleUntilQuiet, setUpCase, shownValue, storedMap, takeSample, tearDownCase, wait, waitForHeldRead,
+    CASE_OPTIONS, A, G, BLANK, CREATED, FAILURE_MODES, NEW_CHAT, OTHER, appendHeader, binds, chatPath, clickOption, cs, describeSamples, failedOps, failureOf, heldReads, holdSettingsReads, loadContentScript,
+    opsToFail, otherTabPicks, pressEnter, releaseHeldReads, samples, seed, setSampling, settleUntilQuiet, setUpCase, shownValue, storedMap, takeSample, tearDownCase, wait, waitForHeldRead, waitUntil,
 } from '../helpers/chat-binding-scenario-harness.js';
 
-// settleUntilQuiet takes at least 250 ms a round and a case may run several, so the per-case timeout is widened.
-describe('the preset overlay while a created chat awaits its auto-bind, and after the bind flow ends', { timeout: 30000 }, () => {
+describe('the preset overlay while a created chat awaits its auto-bind, and after the bind flow ends', CASE_OPTIONS, () => {
     beforeEach(() => setUpCase());
     afterEach(() => tearDownCase());
 
@@ -82,7 +81,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
         setPathname(chatPath(CREATED));
         const backFlow = cs.handleChatChange();
         takeSample('after-back');
-        for (let i = 0; i < 3000 && heldReads.length < 2; i++) await wait(1);
+        await waitUntil(() => heldReads.length >= 2, 'precondition: the later flow of X is never held');
         expect(heldReads.length, 'precondition: the later flow of X is held too').toBe(2);
         await otherTabPicks(A.id);
         await settleUntilQuiet();

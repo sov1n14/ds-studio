@@ -9,12 +9,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import '../../utils/storage-manager.js';
 import { setPathname } from '../helpers/set-pathname.js';
 import {
-    A, B, G, BLANK, CREATED, NEW_CHAT, OTHER, appendHeader, binds, chatPath, clickOption, cs, describeSamples, heldBinds, heldReads, holdSettingsReads, label, loadContentScript,
+    CASE_OPTIONS, A, B, G, BLANK, CREATED, NEW_CHAT, OTHER, appendHeader, binds, chatPath, clickOption, cs, describeSamples, heldBinds, heldReads, holdSettingsReads, label, loadContentScript,
     otherTabPicks, preset, pressEnter, releaseHeldBind, releaseHeldReads, samples, seed, sendFirstMessageWithHeldBind, setSampling, settleUntilQuiet, setUpCase, shownValue, storageReads, storedMap, takeSample, tearDownCase, waitForHeldRead,
 } from '../helpers/chat-binding-scenario-harness.js';
 
-// settleUntilQuiet takes at least 250 ms a round and a case may run several, so the per-case timeout is widened.
-describe('the preset overlay while a created chat awaits its auto-bind, and after the bind flow ends', { timeout: 30000 }, () => {
+describe('the preset overlay while a created chat awaits its auto-bind, and after the bind flow ends', CASE_OPTIONS, () => {
     beforeEach(() => setUpCase());
     afterEach(() => tearDownCase());
 

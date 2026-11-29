@@ -12,12 +12,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
 import {
-    NEW_CHAT, chatPath, A, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, G_GLOBAL_OFF, GLOBAL_PROMPT, seed,
+    CASE_OPTIONS, CREATED, OTHER, NEW_CHAT, chatPath, A, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, G_GLOBAL_OFF, GLOBAL_PROMPT, seed,
     appendHeader, cs, loadContentScript, shownValue, clickOption, pressEnter, setUpCase, tearDownCase,
 } from '../helpers/chat-binding-scenario-harness.js';
-
-const CREATED = 'cccccccc-3333-3333-3333-333333333333';
-const OTHER = 'dddddddd-4444-4444-4444-444444444444';
 
 /** 追蹤流程 promise 是否已結束，不讓它的 rejection 外洩。 */
 function track(flow) {
@@ -29,8 +26,7 @@ function track(flow) {
 /** 依 isExpected 斷言送出的訊息帶或不帶全域提示。 */
 const expectGlobalPrompt = (sent, isExpected, message) => (isExpected ? expect(sent.value, message).toContain(GLOBAL_PROMPT) : expect(sent.value, message).not.toContain(GLOBAL_PROMPT));
 
-// settleUntilQuiet 每輪至少 250 ms，一個案例會跑好幾輪，所以放寬單一案例逾時。
-describe('a device-level global prompt toggle reaches unbound chat Y while the auto-bind BIND of another chat is held', { timeout: 30000 }, () => {
+describe('a device-level global prompt toggle reaches unbound chat Y while the auto-bind BIND of another chat is held', CASE_OPTIONS, () => {
     beforeEach(() => setUpCase());
     afterEach(() => tearDownCase());
 

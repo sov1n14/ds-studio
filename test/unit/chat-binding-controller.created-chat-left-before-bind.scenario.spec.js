@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
-    NEW_CHAT, chatPath, A, G, BLANK, wait, settleUntilQuiet, storedMap, readsOnPath, seedPresets, seedChatMap,
+    CASE_OPTIONS, NEW_CHAT, chatPath, A, G, BLANK, wait, settleUntilQuiet, storedMap, readsOnPath, seedPresets, seedChatMap,
     appendHeader, cs, loadContentScript, navigate, shownValue, clickOption, pressEnter, setUpCase, tearDownCase,
 } from '../helpers/chat-binding-scenario-harness.js';
 
@@ -63,8 +63,7 @@ async function sendOnNewChatThenReopenX() {
     return sentOnNewChat;
 }
 
-// settleUntilQuiet 每輪至少 250 ms，一個案例會跑好幾輪，所以放寬逾時。
-describe('a created chat the user leaves before its bind flow binds it still binds to the group picked at the send', { timeout: 30000 }, () => {
+describe('a created chat the user leaves before its bind flow binds it still binds to the group picked at the send', CASE_OPTIONS, () => {
     beforeEach(() => setUpCase());
     afterEach(() => tearDownCase());
 
