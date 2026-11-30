@@ -6,6 +6,7 @@
  *   2. `<root>/test/node_modules` is a directory link (junction on Windows, symlink elsewhere) -> the script stops before spawning Stryker, exits non-zero, and prints the remediation of stryker-preflight.mjs (the message names test/node_modules and has a remediation clause starting with "Run" that names `npm ci` and test/).
  *   3. `<root>/test/node_modules` does not exist -> same outcome as 2.
  *   4. `--plan` runs no Stryker. With `<root>/test/node_modules` missing it still exits non-zero and prints the remediation of 2, also when the vitest config imports `vitest/config` as the real test/stryker-vitest*.config.js do, instead of a bare ERR_MODULE_NOT_FOUND. With a real directory or a directory link through which `vitest/config` resolves, it prints the plan and exits 0.
+ *   5. `<root>/test/node_modules` is a dangling directory link (junction on Windows, symlink elsewhere, whose target was deleted) -> `checkTestNodeModules(root, { isLinkAllowed: true })` fails with the remediation of 2, as for a missing test/node_modules, while a link whose target exists passes under `isLinkAllowed: true`; `--plan` exits non-zero and prints that remediation instead of a bare ERR_MODULE_NOT_FOUND.
  *
  * The script-level cases run a copy of test/scripts inside a temp repo (the script derives ROOT from its own location) with a fake `npx` first on PATH, so no case ever starts a real Stryker run; the fake records that it was spawned.
  */
@@ -49,8 +50,8 @@ afterEach(() => {
 });
 
 /**
- * 建立 `<tmp>/repo`，其 test/node_modules 依 kind 為真實目錄、指向 `<tmp>/store` 的 junction 或 dir symlink，或不存在。
- * @param {'dir'|'junction'|'symlink'|'missing'} kind
+ * 建立 `<tmp>/repo`，其 test/node_modules 依 kind 為真實目錄、指向 `<tmp>/store` 的 junction 或 dir symlink、目標已刪除的懸空 junction 或 dir symlink，或不存在。
+ * @param {'dir'|'junction'|'symlink'|'dangling-junction'|'dangling-symlink'|'missing'} kind
  */
 function makeRepo(kind) {
     tmpBase = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'dss-stryker-preflight-'));
@@ -65,13 +66,22 @@ function makeRepo(kind) {
         fs.writeFileSync(path.join(nodeModules, '.package-lock.json'), '{}');
     } else if (kind === 'junction') fs.symlinkSync(store, nodeModules, 'junction');
     else if (kind === 'symlink') fs.symlinkSync(store, nodeModules, 'dir');
+    else if (kind === 'dangling-junction' || kind === 'dangling-symlink') {
+        // 先連到真實存在的目錄，再刪掉該目錄，留下懸空連結；store 與 sentinel 不受影響
+        const gone = path.join(tmpBase, 'gone');
+        fs.mkdirSync(gone);
+        fs.symlinkSync(gone, nodeModules, kind === 'dangling-junction' ? 'junction' : 'dir');
+        fs.rmSync(gone, { recursive: true, force: true });
+    }
     const state = fs.lstatSync(nodeModules, { throwIfNoEntry: false });
     const isRealDir = Boolean(state?.isDirectory()) && !state.isSymbolicLink();
     const isLink = Boolean(state?.isSymbolicLink());
-    expect({ isRealDir, isLink, exists: Boolean(state) }, `fixture test/node_modules is ${kind}`).toEqual({
+    const isDangling = kind === 'dangling-junction' || kind === 'dangling-symlink';
+    expect({ isRealDir, isLink, exists: Boolean(state), resolves: fs.existsSync(nodeModules) }, `fixture test/node_modules is ${kind}`).toEqual({
         isRealDir: kind === 'dir',
-        isLink: kind === 'junction' || kind === 'symlink',
+        isLink: kind === 'junction' || kind === 'symlink' || isDangling,
         exists: kind !== 'missing',
+        resolves: kind !== 'missing' && !isDangling,
     });
     return root;
 }
@@ -91,6 +101,14 @@ function expectRemediation(text) {
     expect(clause[1], 'remediation says to run it in test/').toMatch(/\btest\b/);
 }
 
+/** checkTestNodeModules 對 kind 型 test/node_modules 失敗：ok 為 false，message 為字串並帶補救說明。 */
+function expectCheckFails(check, kind, options) {
+    const result = check(makeRepo(kind), options);
+    expect(result.ok, `a ${kind} test/node_modules must not pass the preflight`).toBe(false);
+    expect(typeof result.message).toBe('string');
+    expectRemediation(result.message);
+}
+
 describe('checkTestNodeModules(root)', () => {
     it('passes when test/node_modules is a real directory', async () => {
         const check = await loadCheck();
@@ -102,12 +120,7 @@ describe('checkTestNodeModules(root)', () => {
         ['a junction (directory link)', 'junction'],
         ['missing', 'missing'],
     ])('fails with a test/node_modules + npm ci remediation when test/node_modules is %s', async (_label, kind) => {
-        const check = await loadCheck();
-        const root = makeRepo(kind);
-        const result = check(root);
-        expect(result.ok).toBe(false);
-        expect(typeof result.message).toBe('string');
-        expectRemediation(result.message);
+        expectCheckFails(await loadCheck(), kind);
     });
 
     it.skipIf(!canCreateDirSymlink)('fails with a test/node_modules + npm ci remediation when test/node_modules is a dir symlink', async () => {
@@ -115,6 +128,19 @@ describe('checkTestNodeModules(root)', () => {
         const result = check(makeRepo('symlink'));
         expect(result.ok).toBe(false);
         expectRemediation(result.message);
+    });
+
+    it('passes under isLinkAllowed: true when test/node_modules is a junction whose target exists', async () => {
+        const check = await loadCheck();
+        expect(check(makeRepo('junction'), { isLinkAllowed: true }).ok, 'a live directory link passes when links are allowed').toBe(true);
+    });
+
+    it('fails with a test/node_modules + npm ci remediation under isLinkAllowed: true when test/node_modules is a dangling junction', async () => {
+        expectCheckFails(await loadCheck(), 'dangling-junction', { isLinkAllowed: true });
+    });
+
+    it.skipIf(!canCreateDirSymlink)('fails with a test/node_modules + npm ci remediation under isLinkAllowed: true when test/node_modules is a dangling dir symlink', async () => {
+        expectCheckFails(await loadCheck(), 'dangling-symlink', { isLinkAllowed: true });
     });
 });
 
@@ -129,8 +155,8 @@ function makeScriptRepo(kind) {
     fs.writeFileSync(path.join(root, 'test', 'package.json'), JSON.stringify({ type: 'module' }));
     fs.writeFileSync(path.join(root, 'test', 'stryker.config.json'), JSON.stringify({ mutate: ['utils/**/*.js'] }));
     fs.writeFileSync(path.join(root, 'test', 'stryker-vitest.config.js'), "import { defineConfig } from 'vitest/config';\nexport default defineConfig({ test: { exclude: [], setupFiles: [] } });\n");
-    if (kind !== 'missing') {
-        // 經由 test/node_modules（真實目錄或連結）解析的最小 vitest 替身
+    if (fs.existsSync(path.join(root, 'test', 'node_modules'))) {
+        // 經由 test/node_modules（真實目錄或目標存在的連結）解析的最小 vitest 替身；不存在或懸空時不放替身
         const stub = path.join(root, 'test', 'node_modules', 'vitest');
         fs.mkdirSync(stub, { recursive: true });
         fs.writeFileSync(path.join(stub, 'package.json'), JSON.stringify({ name: 'vitest', type: 'module', exports: { './config': './config.js' } }));
@@ -203,11 +229,26 @@ describe('stryker-scoped.mjs preflight (script run in a temp repo, fake npx)', (
         expectPlanPrinted(run(['--files', 'utils/answer.js', '--plan']));
     });
 
-    it('--plan exits non-zero and prints the npm ci remediation when test/node_modules is missing and the config imports vitest/config', () => {
-        const run = makeScriptRepo('missing');
-        const { status, output, spawnedStryker } = run(['--files', 'utils/answer.js', '--plan']);
+    /** --plan 的預期結果見檔頭第 4、5 項。 */
+    function expectPlanRemediation({ status, output, spawnedStryker }) {
         expect(spawnedStryker, '--plan spawns no Stryker').toBe(false);
+        expect(output, 'the preflight remediation, not a bare ERR_MODULE_NOT_FOUND').not.toMatch(/ERR_MODULE_NOT_FOUND/);
         expect(status, 'non-zero exit').not.toBe(0);
         expectRemediation(output);
+    }
+
+    it('--plan exits non-zero and prints the npm ci remediation when test/node_modules is missing and the config imports vitest/config', () => {
+        const run = makeScriptRepo('missing');
+        expectPlanRemediation(run(['--files', 'utils/answer.js', '--plan']));
+    });
+
+    it('--plan exits non-zero and prints the npm ci remediation when test/node_modules is a dangling junction and the config imports vitest/config', () => {
+        const run = makeScriptRepo('dangling-junction');
+        expectPlanRemediation(run(['--files', 'utils/answer.js', '--plan']));
+    });
+
+    it.skipIf(!canCreateDirSymlink)('--plan exits non-zero and prints the npm ci remediation when test/node_modules is a dangling dir symlink and the config imports vitest/config', () => {
+        const run = makeScriptRepo('dangling-symlink');
+        expectPlanRemediation(run(['--files', 'utils/answer.js', '--plan']));
     });
 });
