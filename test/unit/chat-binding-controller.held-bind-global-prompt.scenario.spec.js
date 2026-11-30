@@ -12,8 +12,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
 import {
-    CASE_OPTIONS, CREATED, OTHER, NEW_CHAT, chatPath, A, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, G_GLOBAL_OFF, GLOBAL_PROMPT, seed,
-    appendHeader, cs, loadContentScript, shownValue, clickOption, pressEnter, setUpCase, tearDownCase,
+    CASE_OPTIONS, CREATED, OTHER, chatPath, A, G, BLANK, settleUntilQuiet, storedMap, heldBinds, releaseHeldBind, G_GLOBAL_OFF, GLOBAL_PROMPT, seed,
+    cs, shownValue, pressEnter, sendFirstMessageWithHeldBind, setUpCase, tearDownCase,
 } from '../helpers/chat-binding-scenario-harness.js';
 
 /** 追蹤流程 promise 是否已結束，不讓它的 rejection 外洩。 */
@@ -36,17 +36,7 @@ describe('a device-level global prompt toggle reaches unbound chat Y while the a
         { direction: 'on', picked: G_GLOBAL_OFF, isOnBefore: false, isOnAfter: true },
     ])('device-level global prompt turned $direction on unbound Y while the BIND of X is held: a send on Y follows the new flag before the BIND is released and after Y settles', async ({ picked, isOnBefore, isOnAfter }) => {
         await seed({ presets: [A, picked], settings: { [StorageManager.KEYS.ACTIVE_PRESET_ID]: A.id, globalPromptEnabled: isOnBefore, [StorageManager.KEYS.GLOBAL_DEFAULT_PROMPT]: GLOBAL_PROMPT } });
-        appendHeader();
-        const overlay = await loadContentScript(NEW_CHAT);
-        clickOption(overlay, picked.id);
-        await settleUntilQuiet();
-        holdNextBinds(1);
-        const first = pressEnter('first message');
-        expect(first.value, `precondition: the first send on the new chat carries ${picked.id}`).toContain(picked.content);
-        expectGlobalPrompt(first, isOnBefore, `precondition: the global prompt of ${picked.id} matches the device-level flag before the toggle`);
-        setPathname(chatPath(CREATED));
-        const createdFlow = track(cs.handleChatChange());
-        await waitForHeldBind('the created chat');
+        const { overlay, createdFlow } = await sendFirstMessageWithHeldBind(picked, track, (first) => expectGlobalPrompt(first, isOnBefore, `precondition: the global prompt of ${picked.id} matches the device-level flag before the toggle`));
 
         // 使用者手動開啟未綁定的 Y。
         setPathname(chatPath(OTHER));
