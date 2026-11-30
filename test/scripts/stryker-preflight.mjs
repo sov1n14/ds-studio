@@ -1,6 +1,5 @@
 /**
  * 突變測試前置檢查：Stryker 10 以 `dirent.isDirectory()` 收集 node_modules，junction 與 symlink 回傳 false，沙盒因此沒有 test/node_modules，vitest 以 ERR_MODULE_NOT_FOUND 失敗。
- * 用 lstat 判斷路徑本身；允許連結時再用 stat 跟隨連結，確認目標存在且為目錄。
  */
 import { lstatSync, statSync } from 'node:fs';
 import { join } from 'node:path';
