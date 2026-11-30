@@ -18,8 +18,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
 import {
-    CASE_OPTIONS, CREATED, OTHER, NEW_CHAT, chatPath, A, B, G, BLANK, settleUntilQuiet, storedMap, heldBinds, holdNextBinds, releaseHeldBind, waitForHeldBind, G_GLOBAL_OFF, GLOBAL_PROMPT, seed,
-    appendHeader, cs, loadContentScript, shownValue, clickOption, pressEnter, samples, setSampling, takeSample, describeSamples, setUpCase, tearDownCase,
+    CASE_OPTIONS, CREATED, OTHER, chatPath, A, B, G, BLANK, settleUntilQuiet, storedMap, heldBinds, releaseHeldBind, G_GLOBAL_OFF, GLOBAL_PROMPT, seed,
+    cs, shownValue, pressEnter, samples, setSampling, takeSample, describeSamples, sendFirstMessageWithHeldBind, setUpCase, tearDownCase,
 } from '../helpers/chat-binding-scenario-harness.js';
 
 // G after another tab edits its content while the auto-bind of X is held.
@@ -41,22 +41,6 @@ function track(flow, at) {
     return tracked;
 }
 
-/** Loads the new-chat page, picks `picked`, sends the first message and lets the URL move to the created chat X; returns X's in-flight bind flow once the SW double holds its BIND. */
-async function sendFirstMessageWithHeldBind(picked) {
-    appendHeader();
-    const overlay = await loadContentScript(NEW_CHAT);
-    clickOption(overlay, picked.id);
-    await settleUntilQuiet();
-    expect(shownValue(overlay), `precondition: ${picked.id} is shown on the new chat before the send`).toBe(picked.id);
-    holdNextBinds(1);
-    const ta = pressEnter('first message');
-    expect(ta.value, `precondition: the first send carries ${picked.id}`).toContain(picked.content);
-    setPathname(chatPath(CREATED));
-    const createdFlow = track(cs.handleChatChange(), 'flow-of-X-ended');
-    await waitForHeldBind('the created chat');
-    return { overlay, createdFlow };
-}
-
 describe('a late auto-bind flow of created chat X writes only for X, not for the chat the user moved to', CASE_OPTIONS, () => {
     beforeEach(() => setUpCase());
     afterEach(() => tearDownCase());
@@ -64,7 +48,7 @@ describe('a late auto-bind flow of created chat X writes only for X, not for the
     // Context change, another existing chat: the user opens unbound chat Y by hand while the auto-bind of X to G is held, and edits the content of G in another tab. Y has no binding, so a send on Y carries no group: before the flow of X resumes (the precondition that the settings broadcast of the edit has cleared the prefix left over from the send on X), right after it resumes, and once Y settles. Y stays unbound and shows the blank option, and X still ends bound to G.
     it('unbound chat Y opened while the auto-bind of X to G is held, G edited in another tab: right after the flow of X resumes, a send on Y still carries no group, Y stays unbound and blank, and X is bound to G', async () => {
         await seed({ settings: { [StorageManager.KEYS.ACTIVE_PRESET_ID]: A.id } });
-        const { overlay, createdFlow } = await sendFirstMessageWithHeldBind(G);
+        const { overlay, createdFlow } = await sendFirstMessageWithHeldBind(G, (flow) => track(flow, 'flow-of-X-ended'));
 
         setSampling(true);
         setPathname(chatPath(OTHER));
@@ -106,7 +90,7 @@ describe('a late auto-bind flow of created chat X writes only for X, not for the
             presets: [A, B, G_GLOBAL_OFF],
             settings: { [StorageManager.KEYS.ACTIVE_PRESET_ID]: A.id, globalPromptEnabled: true, [StorageManager.KEYS.GLOBAL_DEFAULT_PROMPT]: GLOBAL_PROMPT },
         });
-        const { overlay, createdFlow } = await sendFirstMessageWithHeldBind(G_GLOBAL_OFF);
+        const { overlay, createdFlow } = await sendFirstMessageWithHeldBind(G_GLOBAL_OFF, (flow) => track(flow, 'flow-of-X-ended'));
 
         setSampling(true);
         setPathname(chatPath(OTHER));

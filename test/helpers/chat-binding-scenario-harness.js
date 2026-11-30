@@ -266,8 +266,8 @@ export async function otherTabPicks(id) {
     await chrome.storage.local.set({ [StorageManager.KEYS.ACTIVE_PRESET_ID]: id });
 }
 
-/** Loads the new-chat page, picks `picked`, sends the first message and lets the URL move to CREATED; returns the overlay and the in-flight handleChatChange promise once the SW double holds its BIND. */
-export async function sendFirstMessageWithHeldBind(picked) {
+/** Loads the new-chat page, picks `picked`, sends the first message and lets the URL move to CREATED; returns the overlay and createdFlow once the SW double holds its BIND. `wrapCreatedFlow` receives the in-flight handleChatChange promise the moment it is created, before the wait for the held BIND, and returns the value used as createdFlow; when omitted, createdFlow is that promise. */
+export async function sendFirstMessageWithHeldBind(picked, wrapCreatedFlow = (flow) => flow) {
     appendHeader();
     const overlay = await loadContentScript(NEW_CHAT);
     clickOption(overlay, picked.id);
@@ -277,7 +277,7 @@ export async function sendFirstMessageWithHeldBind(picked) {
     const ta = pressEnter('first message');
     expect(ta.value, `precondition: the first send carries ${picked.id}`).toContain(picked.content);
     setPathname(chatPath(CREATED));
-    const createdFlow = cs.handleChatChange();
+    const createdFlow = wrapCreatedFlow(cs.handleChatChange());
     await waitForHeldBind('the created chat');
     return { overlay, createdFlow };
 }
