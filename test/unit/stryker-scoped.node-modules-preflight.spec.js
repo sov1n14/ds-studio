@@ -135,7 +135,6 @@ describe('checkTestNodeModules(root)', () => {
         expect(check(makeRepo('junction'), { isLinkAllowed: true }).ok, 'a live directory link passes when links are allowed').toBe(true);
     });
 
-    // 允許連結時（--plan），目標已刪除的懸空連結要和 test/node_modules 不存在一樣失敗，並給同一個補救訊息
     it('fails with a test/node_modules + npm ci remediation under isLinkAllowed: true when test/node_modules is a dangling junction', async () => {
         expectCheckFails(await loadCheck(), 'dangling-junction', { isLinkAllowed: true });
     });
@@ -230,7 +229,7 @@ describe('stryker-scoped.mjs preflight (script run in a temp repo, fake npx)', (
         expectPlanPrinted(run(['--files', 'utils/answer.js', '--plan']));
     });
 
-    /** --plan 遇到缺少或懸空的 test/node_modules：不啟動 Stryker、非零結束、印 npm ci 補救訊息，而非裸的 ERR_MODULE_NOT_FOUND。 */
+    /** --plan 的預期結果見檔頭第 4、5 項。 */
     function expectPlanRemediation({ status, output, spawnedStryker }) {
         expect(spawnedStryker, '--plan spawns no Stryker').toBe(false);
         expect(output, 'the preflight remediation, not a bare ERR_MODULE_NOT_FOUND').not.toMatch(/ERR_MODULE_NOT_FOUND/);
