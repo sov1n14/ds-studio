@@ -39,7 +39,7 @@ export const test = base.extend({
     offlineHeadless: [true, { scope: 'worker', option: true }],
 
     // Offline lane only: the delay of a real server added to the replayed history and session-create answers, in milliseconds; 0 answers at once. Opt in with `test.use({ replayLatency: { history: 400 } })`.
-    // Observed: with an instant history answer the overlay of the extension shows before the binding of the opened conversation is resolved; an instant create answer arrives before the page-world hook of the extension is installed.
+    // Observed: with an instant history answer the overlay of the extension shows before the binding of the opened conversation is resolved.
     replayLatency: [{ history: 0, create: 0 }, { option: true }],
 
     // 每個測試開始前先擬人停頓（worker 的第一個測試立即開始）。此 fixture 為 auto 且無相依，因此在 `settings` 與 `page` 之前執行；它本身不設逾時，停頓時間會加進測試的時間預算。

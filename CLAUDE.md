@@ -53,3 +53,9 @@ Scenario rules:
 - Behavior-affecting changes **MUST** bump the `manifest.json` version per the `version-bump` skill.
 - Commits follow the `commit-standards` skill.
 - `docs/` **MUST** stay synchronized with every code or feature change. Write all documentation in English, one copy per document; the sole exception is README, where root `README.md` (English) and `docs/README.md` (Chinese) both stay.
+
+## PR Rules
+
+### Intentional practices
+
+- `content/censor-xhr-hook.js` deliberately inlines the message-type strings it posts and the replay request type that `content/temporary-chat-delete.js` also defines, because the hook loads at `document_start` in the MAIN world and cannot read `utils/temporary-chat-message-types.js`; the rule and its test guards live in the one-path-per-world rule of the `chrome-extension-coding-guidelines` skill.

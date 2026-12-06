@@ -19,6 +19,9 @@ const TemporaryChatDelete = (() => {
 
     const _root = globalThis;
 
+    // 要求 MAIN world XHR hook 重播其緩衝的 postMessage 型別（必須與 content/censor-xhr-hook.js 的 REPLAY_REQUEST_TYPE 一致）
+    const REPLAY_REQUEST_TYPE = 'DSS_MAIN_WORLD_REPLAY_REQUEST';
+
     /**
      * 取得部件 bundle，缺少時以載入順序錯誤明確失敗。
      * @param {string} globalName
@@ -153,6 +156,8 @@ const TemporaryChatDelete = (() => {
         window.addEventListener('message', handlers.handleSessionMessage);
         // 常駐 auth 擷取：切換關閉時只在記憶體保存 token，供之後開啟切換的離開刪除使用
         window.addEventListener('message', handleResidentAuthMessage);
+        // 監聽器就緒後請 document_start 的 hook 重播其緩衝（內容見 content/censor-xhr-hook.js）
+        window.postMessage({ type: REPLAY_REQUEST_TYPE }, '*');
 
         const flag = _flag();
         flag.startSync();

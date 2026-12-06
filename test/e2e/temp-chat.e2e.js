@@ -75,8 +75,8 @@ async function openKeptFromSidebar(page, uuid) {
     await expect(page, 'the sidebar link opens the kept conversation (precondition)').toHaveURL(`${DEEPSEEK_ORIGIN}/a/chat/s/${uuid}`);
 }
 
-// 回放的 history 與 chat_session/create 答覆各延遲 400 毫秒（真實伺服器的延遲）：即時的 create 答覆早於擴充功能頁面世界掛鉤的安裝，掛鉤便看不到該次 create，第一次送出也就不會配對到任何對話。
-test.use({ replayLatency: { history: 400, create: 400 } });
+// 回放的 history 答覆延遲 400 毫秒（真實伺服器的延遲）；chat_session/create 答覆不延遲，與真實伺服器一樣立即回應。
+test.use({ replayLatency: { history: 400 } });
 
 test.describe('temporary conversation', { tag: '@offline' }, () => {
     test('the switch shows its off and on state, follows a change made in another tab, and keeps its state while leaving and returning to the home page', async ({ page, context, settings, deleteGuard, deepseekReplay }) => {

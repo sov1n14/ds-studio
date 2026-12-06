@@ -12,8 +12,12 @@
  * navigate event (synchronous, before the URL commits) and the hook DSS_HISTORY_NAV message
  * (a queued task, delivered after the commit).
  *
+ * targetOrigin: both worlds' postMessage follow the HTML spec "window post message steps" (https://html.spec.whatwg.org/multipage/web-messaging.html, steps 3 to 5 and 8.1), as Chrome does: "/" (also the default when omitted) means the poster's own origin, "*" skips the origin check, any other value goes through the URL parser and a parse failure (such as "") throws a "SyntaxError" DOMException synchronously, before anything is queued; a message whose target origin is not the receiving document's origin is dropped without a message event.
+ *
+ * Document-start boot (options.isolatedPostsReachPage): in Chrome the MAIN world and the isolated world share one window, so a post from either world reaches the message listeners of both. With this option a window.postMessage from the isolated world also reaches the MAIN-world listeners (asynchronously, structured-cloned, source: the page window), so the caller may boot the page and drive page traffic BEFORE the isolated content modules load, the order a hook declared at run_at document_start produces, and the isolated modules can still talk to the hook. A MAIN-world post always reaches the MAIN-world listeners as well as the isolated window.
+ *
  * The page side (what DeepSeek itself does) is driven through createSession(), sendCompletion(),
- * pushState() and fetch() (the page's own window.fetch, routed through the hook; the caller supplies
+ * pushState(), postMessage() (the page's own window.postMessage) and fetch() (the page's own window.fetch, routed through the hook; the caller supplies
  * the network behind it as options.fetch). Request and response shapes come from a live capture (2026-11-08, POC log
  * scenarios S-A and S-B): both create and completion are XHR (resourceType "xhr"); create sends
  * body "{}" and answers {code:0,data:{biz_data:{chat_session:{id}}}}; completion sends a JSON
@@ -21,6 +25,9 @@
  */
 import vm from 'vm';
 import { loadClassicScript } from './load-classic-script.js';
+
+// @stryker-mutator/api INSTRUMENTER_CONSTANTS.NAMESPACE: the global the instrumented code and the vitest runner share; a vm context has its own globalThis, so it is forwarded while Stryker runs
+const STRYKER_NAMESPACE = '__stryker__';
 
 export const CREATE_URL = 'https://chat.deepseek.com/api/v0/chat_session/create';
 export const COMPLETION_URL = 'https://chat.deepseek.com/api/v0/chat/completion';
@@ -87,6 +94,25 @@ export function completionSse() {
         'data: {"click_behavior":"none"}',
         '',
     ].join('\n');
+}
+
+/**
+ * Steps 3 to 5 of the HTML spec "window post message steps": resolve the targetOrigin argument of window.postMessage (the legacy (message, targetOrigin) form or the (message, options) form) to '*' or the origin the receiving document must have. Throws a "SyntaxError" DOMException, as the browser does, when the value is not "/", "*" or a parseable URL.
+ * @param {string|{targetOrigin?: string}|undefined} targetOriginOrOptions
+ * @param {string} posterOrigin - the origin "/" stands for
+ * @returns {string}
+ */
+function resolveTargetOrigin(targetOriginOrOptions, posterOrigin) {
+    const isOptions = targetOriginOrOptions !== null && typeof targetOriginOrOptions === 'object';
+    const raw = isOptions ? targetOriginOrOptions.targetOrigin : targetOriginOrOptions;
+    const targetOrigin = raw === undefined ? '/' : String(raw);
+    if (targetOrigin === '/') return posterOrigin;
+    if (targetOrigin === '*') return '*';
+    try {
+        return new URL(targetOrigin).origin;
+    } catch {
+        throw new DOMException(`Failed to execute 'postMessage' on 'Window': Invalid target origin '${targetOrigin}' in a call to 'postMessage'.`, 'SyntaxError');
+    }
 }
 
 /**
@@ -198,6 +224,10 @@ function makeFakeXhrClass(requestLog) {
  * @param {object} [options]
  * @param {(resource: any, init?: object) => Promise<Response>} [options.fetch] - the network
  *   behind the page's window.fetch; without it a page fetch rejects (live DeepSeek uses XHR).
+ * @param {boolean} [options.isolatedPostsReachPage] - replace isolatedWindow.postMessage with the
+ *   shared-window bridge described in the file header; call dispose() to restore it.
+ * @param {boolean} [options.isXhrHookOnly] - load only the files of the document_start MAIN entry
+ *   (content/sse-parser.js, content/censor-xhr-hook.js): no message type table, no history hook.
  */
 export function bootDeepSeekPage(isolatedWindow, options = {}) {
     const requestLog = [];
@@ -211,16 +241,50 @@ export function bootDeepSeekPage(isolatedWindow, options = {}) {
         ? (...args) => new PagePromise((resolve, reject) => { options.fetch(...args).then(resolve, reject); })
         : () => Promise.reject(new Error('page fetch is unused: DeepSeek sends create and completion over XHR'));
 
-    // Cross-world postMessage bridge: async task, structured clone, source === content window.
+    // MAIN-world message listeners (a hook's window.addEventListener('message', ...)).
+    const pageListeners = [];
+    const addPageListener = (type, fn) => { if (type === 'message' && typeof fn === 'function') pageListeners.push(fn); };
+    const removePageListener = (type, fn) => { const i = pageListeners.indexOf(fn); if (type === 'message' && i !== -1) pageListeners.splice(i, 1); };
+    // Step 8.1 of the window post message steps: the queued task fires no message event when the document is not same origin with the target origin.
+    const isDeliverable = (targetOrigin) => targetOrigin === '*' || targetOrigin === isolatedWindow.location.origin;
+    function deliverToPage(data, targetOrigin) {
+        const copy = structuredClone(data);
+        setTimeout(() => {
+            if (!isDeliverable(targetOrigin)) return;
+            const event = { type: 'message', data: copy, source: pageWindow, origin: isolatedWindow.location.origin };
+            pageListeners.slice().forEach((fn) => fn.call(pageWindow, event));
+        }, 0);
+    }
+    function deliverToIsolated(data, targetOrigin) {
+        const copy = structuredClone(data);
+        setTimeout(() => {
+            if (!isDeliverable(targetOrigin)) return;
+            isolatedWindow.dispatchEvent(new MessageEvent('message', { data: copy, source: isolatedWindow, origin: isolatedWindow.location.origin }));
+        }, 0);
+    }
+
+    // Cross-world postMessage bridge: async task, structured clone, source === the receiving world's window.
     const pageWindow = {
-        postMessage(data) {
-            const copy = structuredClone(data);
-            setTimeout(() => {
-                isolatedWindow.dispatchEvent(new MessageEvent('message', { data: copy, source: isolatedWindow }));
-            }, 0);
+        postMessage(data, targetOrigin) {
+            const resolvedOrigin = resolveTargetOrigin(targetOrigin, isolatedWindow.location.origin);
+            deliverToIsolated(data, resolvedOrigin);
+            deliverToPage(data, resolvedOrigin);
         },
+        addEventListener: addPageListener,
+        removeEventListener: removePageListener,
         fetch: pageFetch,
     };
+
+    const isolatedPosts = [];
+    const ownPostMessage = Object.getOwnPropertyDescriptor(isolatedWindow, 'postMessage');
+    if (options.isolatedPostsReachPage) {
+        isolatedWindow.postMessage = (data, targetOrigin) => {
+            const resolvedOrigin = resolveTargetOrigin(targetOrigin, isolatedWindow.location.origin);
+            isolatedPosts.push(structuredClone(data));
+            deliverToIsolated(data, resolvedOrigin);
+            deliverToPage(data, resolvedOrigin);
+        };
+    }
 
     Object.defineProperty(pageWindow, 'location', { get: () => isolatedWindow.location });
 
@@ -245,11 +309,13 @@ export function bootDeepSeekPage(isolatedWindow, options = {}) {
         replaceState: (state, unused, url) => commit('replace', 'replaceState', state, url),
     };
 
-    const sandbox = { window: pageWindow, history: pageHistory, XMLHttpRequest: FakeXHR, URL, console };
+    // In Chrome window === globalThis in the MAIN world, so the global listener API is the window's.
+    const sandbox = { window: pageWindow, history: pageHistory, XMLHttpRequest: FakeXHR, URL, console, addEventListener: addPageListener, removeEventListener: removePageListener, postMessage: pageWindow.postMessage };
+    if (globalThis[STRYKER_NAMESPACE]) sandbox[STRYKER_NAMESPACE] = globalThis[STRYKER_NAMESPACE];
     loadClassicScript('content/sse-parser.js', sandbox);
-    loadClassicScript('utils/temporary-chat-message-types.js', sandbox);
+    if (!options.isXhrHookOnly) loadClassicScript('utils/temporary-chat-message-types.js', sandbox);
     loadClassicScript('content/censor-xhr-hook.js', sandbox);
-    loadClassicScript('content/temporary-chat-history-hook.js', sandbox);
+    if (!options.isXhrHookOnly) loadClassicScript('content/temporary-chat-history-hook.js', sandbox);
     PagePromise = vm.runInContext('Promise', sandbox);
 
     function openXhr(url, body, responseType = '') {
@@ -264,6 +330,16 @@ export function bootDeepSeekPage(isolatedWindow, options = {}) {
 
     return {
         requestLog,
+
+        /** Messages the isolated world posted through window.postMessage (isolatedPostsReachPage only). */
+        isolatedPosts,
+
+        /** Restore the isolated window.postMessage that isolatedPostsReachPage replaced. */
+        dispose() {
+            if (!options.isolatedPostsReachPage) return;
+            if (ownPostMessage) Object.defineProperty(isolatedWindow, 'postMessage', ownPostMessage);
+            else delete isolatedWindow.postMessage;
+        },
 
         /**
          * DeepSeek POST /api/v0/chat_session/create (fires on every page load and route change).
@@ -283,6 +359,11 @@ export function bootDeepSeekPage(isolatedWindow, options = {}) {
         /** DeepSeek client-side route change (a history-list click, a new chat committing its URL). */
         pushState(path) {
             sandbox.history.pushState(null, '', path);
+        },
+
+        /** The page calls its own window.postMessage (MAIN world); same targetOrigin rules as the browser. */
+        postMessage(data, targetOrigin) {
+            sandbox.window.postMessage(data, targetOrigin);
         },
 
         /** The page calls its own window.fetch, which the hook has wrapped. */

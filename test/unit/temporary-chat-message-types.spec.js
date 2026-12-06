@@ -1,7 +1,7 @@
 /**
  * utils/temporary-chat-message-types.js — the one definition of the window.postMessage types between the MAIN-world hooks and the isolated world.
  *
- * Contract: the table is frozen and holds seven distinct non-empty strings; utils/temporary-chat-constants.js (isolated world and service worker) republishes exactly those strings; each MAIN-world hook reads its types from the table and fails loading with an Error naming the missing file when the table is absent; the manifest lists the file as a web-accessible resource and loads it before the constants file in the isolated content_scripts entry.
+ * Contract: the table is frozen and holds seven distinct non-empty strings; utils/temporary-chat-constants.js (isolated world and service worker) republishes exactly those strings; each MAIN-world hook the injector adds (the history and fiber-delete hooks) reads its types from the table and fails loading with an Error naming the missing file when the table is absent, while content/censor-xhr-hook.js runs from the document_start MAIN-world manifest entry without the table (test/unit/censor-xhr-hook.document-start.spec.js); the manifest lists the file as a web-accessible resource and loads it before the constants file in the isolated content_scripts entry.
  * The hooks run in a vm sandbox that stands in for the page's MAIN world (test/helpers/load-classic-script.js), which holds only the globals the sandbox is given.
  */
 import fs from 'fs';
@@ -14,7 +14,6 @@ import '../../utils/temporary-chat-constants.js';
 const MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../manifest.json'), 'utf8'));
 const TYPES_FILE = 'utils/temporary-chat-message-types.js';
 const HOOKS = [
-    'content/censor-xhr-hook.js',
     'content/temporary-chat-history-hook.js',
     'content/temporary-chat-fiber-delete.js',
 ];
@@ -48,8 +47,6 @@ describe('MAIN-world hooks without the table', () => {
         const sandbox = {
             window: { postMessage() {}, addEventListener() {}, location: { href: 'https://chat.deepseek.com/' } },
             history: { pushState() {}, replaceState() {} },
-            XMLHttpRequest: class {},
-            SseParser: {},
             URL,
         };
 
