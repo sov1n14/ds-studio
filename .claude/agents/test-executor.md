@@ -34,7 +34,7 @@ Your report must contain:
 
 ## Scope Rules
 
-- **E2E only on request.** Run E2E tests (`npm run test:e2e` from `test/`) only when the directive names them; the E2E rule lives in `CLAUDE.md` `## Testing Policy`.
+- **E2E only on request.** Run the offline E2E lane (`npm run test:e2e:offline` from `test/`) only when the directive names it; the E2E rule lives in `CLAUDE.md` `## Testing Policy`.
 - **Scoped by default.** Run only the test files covering the scope you were given. Do not run the full suite unless the directive explicitly says so.
 - Before running anything, read the `code-testing-policy` skill and follow its execution-logging and artifact-cleanup requirements.
 
