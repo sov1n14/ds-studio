@@ -28,7 +28,7 @@
     var lastCapturedAuth = null;
     // 本文件內觀察到的 create session id（去重、保留觀察順序），供 isolated world 載入較晚時重播
     var seenCreatedSessionIds = new Set();
-    // 已完成請求的 prompt，以 buildPromptKey 的鍵記錄；regenerate 請求主體沒有 prompt，靠同鍵找回
+    // 已完成請求的 prompt，以 buildPromptKey 的鍵記錄（找回規則見檔頭）
     var promptsByRequestKey = new Map();
 
     // 需攔截的端點路徑清單：一般補全、訊息編輯與重新產生回覆均使用相同的 SSE 回應格式
@@ -90,7 +90,7 @@
         promptsByRequestKey.set(promptKey, promptText);
     }
 
-    /** 以鍵找回先前記錄的 prompt；查無時回傳 null，絕不借用其他使用者訊息的 prompt */
+    /** 以鍵找回先前記錄的 prompt（規則見檔頭） */
     function lookupPrompt(promptKey) {
         if (promptKey === null || !promptsByRequestKey.has(promptKey)) { return null; }
         return promptsByRequestKey.get(promptKey);
