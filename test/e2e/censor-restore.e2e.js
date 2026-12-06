@@ -111,9 +111,9 @@ const FRAGMENT_ARRAY_FORMS = [
     { form: 'the fragments entry of a response BATCH', addFragments: (v) => sseEvent({ p: 'response', o: 'BATCH', v: [{ p: 'fragments', v }, { p: 'has_pending_fragment', v: false }] }) },
 ];
 
-// 重新產生回覆（regenerate）：請求主體不帶提問，擴充功能依同一對話與同一則使用者訊息（ready 事件的 request_message_id），從這一頁先前帶提問的請求找回提問。
-// regenerate 回放 2026-12-06 錄到的串流（test/fixtures/sse/regenerate-after-edit-censored.js，HAR 第 80 筆）：使用者訊息 12、回覆 14，思考與回答都串流完畢後被審查；離線通道重播的頁面程式能解析這段串流並顯示審查回覆（2026-12-07 實測）。
-// 先送出的 completion 由替身回覆一則正常完成的回覆，ready 事件的 id 與該錄製相同：使用者訊息 12、回覆 13（regenerate 請求的 child_message_id）。
+// 重新產生回覆（regenerate）：回放 test/fixtures/sse/regenerate-after-edit-censored.js 錄到的串流；提問的找回規則見 docs/spec/04-features.md 第 20 節 Prompt Recovery，訊息 id 與錄製細節見該 fixture 檔頭。
+// 離線通道重播的頁面程式能解析這段串流並顯示審查回覆（2026-12-07 實測）。
+// 先送出的 completion 由替身回覆一則正常完成的回覆，ready 事件的 id 取自該錄製（見下列常數）。
 const REGENERATE_PATH = '/api/v0/chat/regenerate';
 const REGENERATE_USER_MESSAGE_ID = 12;
 const REGENERATED_FROM_ID = 13;

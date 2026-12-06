@@ -367,7 +367,7 @@ describe('censor-xhr-hook — edit_message endpoint support', () => {
 
     // ── Group F: regenerated reply censored after the answer streamed ────────
 
-    // Live capture (to-do/console/deepseek-2026-12-06-new-version-censored.har): entry 53 edits user message 10 into a new user message 12 (ready request_message_id 12) and gets reply 13; entry 80 regenerates reply 13 (child_message_id 13, no prompt in the body), its ready event carries request_message_id 12 again, and DeepSeek censors the new reply 14 after its answer streamed.
+    // Live capture and message ids: see the header of test/fixtures/sse/regenerate-after-edit-censored.js; the prompt recovery rule is in the header of content/censor-xhr-hook.js.
     describe('F. regenerate reply censored after the answer streamed', () => {
         const replyFor = (ctx, messageId) => ctx.postedMessages.filter(m => m.type === 'DSS_FRAGMENT_COMPLETE' && m.messageId === messageId);
 
