@@ -5,7 +5,7 @@
  * Reads the /api/v0/chat_session/create response (XHR and fetch) and posts DSS_CHAT_CREATE_DETECTED { createdSessionId }.
  * Reads the /api/v0/chat/completion request body (XHR and fetch) and posts DSS_CHAT_COMPLETION_DETECTED { chatSessionId }.
  * Buffers every created session id (deduplicated) and the latest authorization token; when the isolated world posts the replay request at init, re-posts DSS_CHAT_CREATE_DETECTED for each buffered id and DSS_AUTH_CAPTURED for the latest token. Completions and fragment-complete messages are never buffered or replayed.
- * Depends on SseParser (sse-parser.js) loaded before it in the same manifest entry; the message type strings are inlined because utils/temporary-chat-message-types.js is not loaded in this world.
+ * Depends on SseParser (sse-parser.js) loaded before it in the same manifest entry; the message type strings are inlined, see MESSAGE_TYPES below.
  */
 (function () {
     'use strict';
@@ -230,13 +230,13 @@
             !!event.data && event.data.type === REPLAY_REQUEST_TYPE;
     }
 
-    /** 重播已記錄的 create session id 與最新 token；completion 為送出當下的事件，一律不重播 */
+    /** 重播已記錄的狀態（重播內容見檔頭） */
     function replayBufferedState() {
         seenCreatedSessionIds.forEach(postCreatedSession);
         if (lastCapturedAuth !== null) { postAuthCaptured(lastCapturedAuth); }
     }
 
-    // isolated world 於 document_end 才載入，頁面載入初期的 create 與 token 已先送出，故由其初始化時請求重播
+    // isolated world 於 document_end 才載入，頁面載入初期已送出的訊息它收不到，故由其初始化時請求重播
     window.addEventListener('message', function (event) {
         if (!isReplayRequest(event)) { return; }
         try {

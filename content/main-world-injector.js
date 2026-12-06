@@ -2,14 +2,11 @@
  * DS studio — Main World Injector (Entry)
  *
  * 於 content script（isolated world）啟動時，將所有需要在頁面 MAIN world 執行的
- * 腳本一次注入完畢。這些腳本無法用 content script 載入，因為它們必須改寫頁面自身的
- * XMLHttpRequest / history / React fiber。
+ * 腳本一次注入完畢。本檔注入的腳本為 history / React fiber 的 hook 及其相依的型別表；
+ * XMLHttpRequest hook 不由本檔注入，載入方式見 content/censor-xhr-hook.js 檔頭。
  *
  * 執行順序即 MAIN_WORLD_SCRIPTS 的陣列順序（injectScript 將 async 設為 false 以保證此順序）：utils/temporary-chat-message-types.js
  * 是各 hook 的相依，必須在其之前執行。
- *
- * content/sse-parser.js 與 content/censor-xhr-hook.js 不由本檔注入：它們由 manifest.json 中 "world": "MAIN"、"run_at": "document_start"
- * 的 content_scripts 項目載入，才能在頁面送出載入期的 chat_session/create 之前完成攔截。
  *
  * 每個腳本皆須列入 manifest.json 的 web_accessible_resources 才能取得 URL。
  */
