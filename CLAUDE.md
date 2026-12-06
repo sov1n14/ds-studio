@@ -30,7 +30,7 @@ DOM-adapter behavior is defined by the live page (selectors, React timing, class
 - For a test-only commit (only test files changed, production code untouched), take the before and after evidence from the mutation status of the targeted mutants, Survived on the parent's tests and Killed on the commit's, quoted from a Stryker report in the session, by running the scoped run that [Pre-Bump Quality Gate](.claude/skills/version-bump/SKILL.md#pre-bump-quality-gate) describes; state that status as the done condition, not a test-pass rerun.
 - Every code change **MUST** land with new or updated unit tests, and delete cases the change made obsolete.
 - **ALL** test files (tests, fixtures, helpers, mocks) live under `test/`.
-- Run scoped tests by default; run the full suite only when explicitly requested.
+- Run scoped unit tests by default; run the full unit suite only when explicitly requested.
 
 ### Scenario Unit Tests
 
