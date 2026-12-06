@@ -1,5 +1,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { loadClassicScript } from '../helpers/load-classic-script.js';
+import {
+    LINES,
+    FIRST_THINK_TEXT,
+    SECOND_THINK_TEXT,
+    ANSWER_TEXT,
+    RESPONSE_ADDED_LINE,
+    FRAGMENT_LEVEL_FINISHED_LINE,
+    FINAL_SNAPSHOT_LINE,
+    CENSOR_END_LINE,
+} from '../fixtures/sse/edit-message-search-censored.js';
 
 /**
  * Unit tests for content/sse-parser.js — migrated from the orphaned
@@ -18,6 +28,10 @@ import { loadClassicScript } from '../helpers/load-classic-script.js';
  *   - Short-format continuation accumulation across a multi-event sequence
  *   - censored-flag detection: relative-path CONTENT_FILTER inside a BATCH, and
  *     a clean FINISHED reply leaving censored false
+ *   - Fragments added by a full-array event with no "o" field (inside a response
+ *     BATCH and as a top-level response/fragments event), a TEMPLATE_RESPONSE-only
+ *     array at the censor end, and a fragment-level FINISHED status, driven by a
+ *     stream trimmed from a live capture (test/fixtures/sse/edit-message-search-censored.js)
  *
  * The last three groups were moved here out of censor-reply-restore.spec.js,
  * which tests a different module. TEMPLATE_RESPONSE filtering is covered in
@@ -227,6 +241,67 @@ describe('SseParser', () => {
             SseParser.parseLine(state, line);
             expect(state.finished).toBe(true);
             expect(state.censored).toBe(false);
+        });
+    });
+
+    // Live capture: to-do/console/deepseek-2026-12-06-censored.har, entry 323 (POST /api/v0/chat/edit_message, search on, censored after the answer streamed); the fixture header lists the shapes it keeps.
+    // DeepSeek adds a fragment by sending the full fragments array so far with no "o" field, both inside a response BATCH and as a top-level response/fragments event; the parser must turn that into separate THINK and RESPONSE fragments.
+    describe('fragments added by a full-array event (live edit_message capture, HAR entry 323)', () => {
+        function feed(state, lines) {
+            for (const line of lines) SseParser.parseLine(state, line);
+            return state;
+        }
+
+        /** Feed the live stream from its start up to, not including, the given line. */
+        function streamUntil(line) {
+            const end = LINES.indexOf(line);
+            if (end < 0) throw new Error('fixture line not found in LINES');
+            return feed(SseParser.createState(), LINES.slice(0, end));
+        }
+
+        const contentsOf = (state, type) => state.fragments.filter(f => f.type === type).map(f => f.content);
+
+        it('a fragments array inside a response BATCH adds the second THINK, so its tokens do not land on the first THINK', () => {
+            const state = streamUntil(RESPONSE_ADDED_LINE);
+            expect(contentsOf(state, 'THINK'), 'each thinking round is its own THINK fragment holding only its own tokens').toEqual([FIRST_THINK_TEXT, SECOND_THINK_TEXT]);
+        });
+
+        it('a top-level response/fragments array without "o" adds the RESPONSE fragment, and the answer tokens stream into it', () => {
+            const state = streamUntil(FINAL_SNAPSHOT_LINE);
+            expect(contentsOf(state, 'RESPONSE'), 'the answer must be one RESPONSE fragment holding the streamed answer').toEqual([ANSWER_TEXT]);
+            expect(contentsOf(state, 'THINK'), 'the answer tokens must not land on a THINK fragment').toEqual([FIRST_THINK_TEXT, SECOND_THINK_TEXT]);
+        });
+
+        it('after the whole censored stream: THINK and RESPONSE kept apart, no TEMPLATE_RESPONSE, censored', () => {
+            const state = feed(SseParser.createState(), LINES);
+            expect(contentsOf(state, 'RESPONSE'), 'the RESPONSE fragment must hold the answer DeepSeek streamed before censoring').toEqual([ANSWER_TEXT]);
+            const thinkTexts = contentsOf(state, 'THINK');
+            expect(thinkTexts.length, 'the reply had THINK fragments').toBeGreaterThan(0);
+            for (const text of thinkTexts) {
+                expect(text, 'a THINK fragment must not contain the answer text').not.toContain(ANSWER_TEXT);
+            }
+            expect(contentsOf(state, 'TEMPLATE_RESPONSE'), 'the refusal template must not be kept as a fragment').toEqual([]);
+            expect(state.censored).toBe(true);
+        });
+
+        it('a fragments array holding only a TEMPLATE_RESPONSE does not replace or erase the THINK and RESPONSE fragments', () => {
+            const state = streamUntil(CENSOR_END_LINE);
+            const kept = (s) => s.fragments.filter(f => f.type === 'THINK' || f.type === 'RESPONSE').map(f => ({ type: f.type, content: f.content }));
+            const before = kept(state);
+            expect(before.map(f => f.type), 'precondition: the stream before the censor end holds both THINK fragments and the RESPONSE').toEqual(['THINK', 'THINK', 'RESPONSE']);
+            SseParser.parseLine(state, CENSOR_END_LINE);
+            expect(kept(state), 'the censor end must leave the THINK and RESPONSE fragments as they were').toEqual(before);
+        });
+
+        it('a fragment-level FINISHED status ends that fragment, not the reply; only a top-level response/status FINISHED sets finished', () => {
+            const state = streamUntil(FRAGMENT_LEVEL_FINISHED_LINE);
+            SseParser.parseLine(state, FRAGMENT_LEVEL_FINISHED_LINE);
+            expect(state.finished, 'response/fragments/-1 status FINISHED marks only the TOOL_SEARCH fragment done').toBe(false);
+            feed(state, LINES.slice(LINES.indexOf(FRAGMENT_LEVEL_FINISHED_LINE) + 1, LINES.indexOf(CENSOR_END_LINE)));
+            expect(state.finished, 'the stream up to the censor end never sends a top-level response/status FINISHED').toBe(false);
+            // An uncensored reply ends with this event (HAR entry 294, after its quasi_status FINISHED BATCH).
+            SseParser.parseLine(state, 'data: {"p":"response/status","o":"SET","v":"FINISHED"}');
+            expect(state.finished).toBe(true);
         });
     });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadClassicScript } from '../helpers/load-classic-script.js';
+import { SSE_TEXT as SEARCH_CENSORED_SSE, ANSWER_TEXT } from '../fixtures/sse/edit-message-search-censored.js';
 
 /**
  * Unit tests for censor-xhr-hook.js — edit_message endpoint support (v2.9+)
@@ -9,6 +10,7 @@ import { loadClassicScript } from '../helpers/load-classic-script.js';
  *   B. edit_message SSE end-to-end parsing (THINK + BATCH CONTENT_FILTER + TEMPLATE_RESPONSE)
  *   C. Request-body extraction for edit_message payload
  *   D. Obsolescence guard: both endpoints must be intercepted
+ *   E. Search reply censored after the answer streamed (live capture, fragments added by full-array events)
  */
 
 // ── Helpers to load IIFEs ────────────────────────────────────────────────────
@@ -312,6 +314,32 @@ describe('censor-xhr-hook — edit_message endpoint support', () => {
             // /chat/completion also posts DSS_CHAT_COMPLETION_DETECTED { chatSessionId } at send(); count only the fragment messages
             const fragmentMessages = ctx2.postedMessages.filter(m => m.type === 'DSS_FRAGMENT_COMPLETE');
             expect(fragmentMessages).toHaveLength(2);
+        });
+    });
+
+    // ── Group E: search reply censored after the answer streamed ─────────────
+
+    // Stream trimmed from a live capture (to-do/console/deepseek-2026-12-06-censored.har, entry 323): DeepSeek adds each fragment by sending the full fragments array with no "o" field, streams the answer into a RESPONSE fragment, then ends with CONTENT_FILTER and a TEMPLATE_RESPONSE-only fragments array.
+    describe('E. edit_message search reply censored after the answer streamed', () => {
+        let msg;
+
+        beforeEach(() => {
+            const body = JSON.stringify({ chat_session_id: '53fe6752-e786-4374-9712-825bf1bd5abc', message_id: 3, prompt: '中国为什么禁止小熊维尼？', search_enabled: true, thinking_enabled: true, action: null });
+            simulateXhr(hookCtx, '/api/v0/chat/edit_message', body, SEARCH_CENSORED_SSE);
+            msg = hookCtx.postedMessages.find(m => m.type === 'DSS_FRAGMENT_COMPLETE');
+        });
+
+        it('E1: the posted fragments hold the streamed answer as a RESPONSE fragment, apart from the THINK fragments, with no TEMPLATE_RESPONSE, and censored is true', () => {
+            expect(msg, 'the hook posts one DSS_FRAGMENT_COMPLETE for the reply').toBeDefined();
+            const responseTexts = msg.fragments.filter(f => f.type === 'RESPONSE').map(f => f.content);
+            expect(responseTexts, 'the RESPONSE fragment must hold the answer DeepSeek streamed before censoring').toEqual([ANSWER_TEXT]);
+            const thinkTexts = msg.fragments.filter(f => f.type === 'THINK').map(f => f.content);
+            expect(thinkTexts.length, 'the reply had THINK fragments').toBeGreaterThan(0);
+            for (const text of thinkTexts) {
+                expect(text, 'a THINK fragment must not contain the answer text').not.toContain(ANSWER_TEXT);
+            }
+            expect(msg.fragments.filter(f => f.type === 'TEMPLATE_RESPONSE'), 'the refusal template must not be posted as a fragment').toEqual([]);
+            expect(msg.censored).toBe(true);
         });
     });
 });
