@@ -1,7 +1,7 @@
 /**
  * 舊版 promptPresets 合併（I-59）的突變體殺除測試：補足 storage-manager.legacy-promptpresets-rewrite.scenario.spec.js 未覆蓋的輸入。
  *
- * 需求來源：docs/architecture/STORAGE.md「Data Migration」（合併保留目前群組與順序、僅附加未被墓碑覆蓋的舊版獨有群組、目前群組只被依 mergePresets() 規則勝出的舊版內容取代、索引列出但無內容的群組屬合法狀態），以及 dsPresetOrderMeta 的結構 `{ order: string[], orderUpdatedAt: number }`（跨裝置合併以 orderUpdatedAt 判定哪一側的順序較新）。mergeLegacyPresets() 回傳 `{ ids, presetsToWrite }`：新索引與需要寫入（內容與目前不同）的群組。
+ * 需求來源：docs/spec/05-data-storage.md §8 Data Migration（合併保留目前群組與順序、僅附加未被墓碑覆蓋的舊版獨有群組、目前群組只被依 mergePresets() 規則勝出的舊版內容取代），索引列出但無內容的群組屬合法狀態，以及 dsPresetOrderMeta 的結構 `{ order: string[], orderUpdatedAt: number }`（跨裝置合併以 orderUpdatedAt 判定哪一側的順序較新）。mergeLegacyPresets() 回傳 `{ ids, presetsToWrite }`：新索引與需要寫入（內容與目前不同）的群組。
  *
  * initialize() 情境透過 test/helpers/chat-map-writer-harness.js 載入真實的 StorageManager，只替換 chrome.storage 與 chrome.runtime 訊息兩個信任邊界；斷言只讀持久化的 storage 狀態與公開方法的回傳值。
  */
@@ -114,7 +114,7 @@ describe('initialize() importing a legacy promptPresets list', () => {
     });
 
     it('imports the legacy list when the current index lists a group that has no stored body', async () => {
-        // STORAGE.md 將「索引列出但無內容」視為合法狀態
+        // 「索引列出但無內容」屬合法狀態
         await setBoth({ dsPresetIndex: ['a', 'b', 'c', 'x'] });
         const { sync: pre } = await readAreas();
         expect('dsPreset_x' in pre, 'precondition: dsPreset_x has no body').toBe(false);

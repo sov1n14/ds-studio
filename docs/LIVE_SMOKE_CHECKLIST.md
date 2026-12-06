@@ -119,4 +119,4 @@ Report the result to the agent that asked for it, in one message: the version fr
 
 ---
 
-> [Back to README](../README.md) | [Feature Guide](FEATURES.md) | [Architecture](ARCHITECTURE.md)
+> [Back to README](../README.md) | [Feature Guide](FEATURES.md)

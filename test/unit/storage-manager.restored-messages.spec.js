@@ -197,7 +197,7 @@ describe('restored-message reads that fail with chrome.runtime.lastError', () =>
     });
 });
 
-// docs/architecture/STORAGE.md and docs/spec/05-data-storage.md name the persisted key; a stored generation under another name would read as 0 after an update
+// docs/spec/05-data-storage.md names the persisted key; a stored generation under another name would read as 0 after an update
 describe('the clear generation storage key', () => {
     it('persists the clear generation under dsRestoredMessagesClearGeneration in chrome.storage.local', async () => {
         const previousManager = globalThis.StorageManager;

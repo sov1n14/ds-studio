@@ -1,7 +1,7 @@
 /**
  * Scenario (content-script wiring): which group the preset overlay shows on a created chat after a bind flow fails at its chat-map write: the auto-bind of the created chat itself (F1), or the flow of another chat while the created chat still awaits its auto-bind (F2).
  *
- * Requirements: docs/architecture/content-navigation.md "Which Preset Id the Overlay Displays" and the derived rules in the header of chat-binding-controller.blank-flash-mutant-killers.awaiting-bind.spec.js; each case below names the paragraph it covers.
+ * Requirements: docs/spec/01-prompt-system.md §5 Global Prompt "Effective value resolution" and the derived rules in the header of chat-binding-controller.blank-flash-mutant-killers.awaiting-bind.spec.js; each case below names the paragraph it covers.
  *
  * The scaffold lives in the shared test/helpers/chat-binding-scenario-harness.js, which holds the failure injection, read gate, sampling and trust-boundary doubles; this file keeps only the seed data and steps of this scenario.
  */
@@ -17,7 +17,7 @@ describe('the preset overlay while a created chat awaits its auto-bind, and afte
     beforeEach(() => setUpCase());
     afterEach(() => tearDownCase());
 
-    // F1, the own flow fails (docs/architecture/content-navigation.md "Which Preset Id the Overlay Displays": the controller clears the awaiting marker also when the bind flow fails, and from then on the chat resolves from chatPresetMap alone). The auto-bind write of X to G fails before the flow clears the pending pick, so X stays unbound; a later render of X must resolve from its absent binding (blank), not like the new-chat page (the pending G).
+    // F1, the own flow fails (the controller clears the awaiting marker also when the bind flow fails, and from then on the chat resolves from chatPresetMap alone). The auto-bind write of X to G fails before the flow clears the pending pick, so X stays unbound; a later render of X must resolve from its absent binding (blank), not like the new-chat page (the pending G).
     it.each(FAILURE_MODES)('created chat X whose own auto-bind write to G fails ($name): a later render of X resolves from chatPresetMap and shows the blank option, not the pending G', async ({ mode }) => {
         await seed({ settings: { [StorageManager.KEYS.ACTIVE_PRESET_ID]: A.id } });
         appendHeader();

@@ -132,9 +132,9 @@ describe('StorageManager.initialize() on a first run (no sync flag keys in eithe
     describe('none: prompt groups agree while a local setting still waits for its sync retry', () => {
         it('keeps the unsynced local setting through the popup open sequence', async () => {
             // A sync-quota fallback left the user's dsChatWidth change in local only, queued in dsLocalAuth for
-            // retrySync() (docs/architecture/STORAGE.md). The first-sync detection compares prompt groups and their
+            // retrySync() (docs/spec/05-data-storage.md "Implementation Details", Retry Queue (`dsLocalAuth`)). The first-sync detection compares prompt groups and their
             // order only, so this profile has no divergence: initialize() just marks sync as initialized
-            // (Sync Conflict Logic step 5), and the popup's syncNow() then pushes the queued local value.
+            // and the popup's syncNow() then pushes the queued local value.
             await seedFirstRun({
                 local: { [K.PRESET_INDEX]: ['p1'], dsPreset_p1: LOCAL_P1, [K.CHAT_WIDTH]: 90, [K.LOCAL_AUTHORITATIVE]: [K.CHAT_WIDTH] },
                 sync: { [K.PRESET_INDEX]: ['p1'], dsPreset_p1: LOCAL_P1, [K.CHAT_WIDTH]: 70 },

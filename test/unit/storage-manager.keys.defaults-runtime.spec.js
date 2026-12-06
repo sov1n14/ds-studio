@@ -9,7 +9,7 @@
  * import re-evaluates the literal within the test body, so a changed default fails here.
  *
  * Expected values come from the storage-structure table in
- * docs/spec/05-data-storage.md (mirrored in docs/architecture/STORAGE.md), never from
+ * docs/spec/05-data-storage.md, never from
  * the implementation. Field names are the getSettings() public contract pinned in
  * storage-manager.settings-allowlist.spec.js.
  */

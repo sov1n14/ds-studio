@@ -5,10 +5,10 @@ import { expectNeverWithin } from './helpers/observation.js';
 import { SIDEBAR_STATE_ARG, isPanelHiddenInPage, isPanelShownInPage } from './helpers/sidebar.js';
 
 // 手機側邊欄滑動手勢（docs/FEATURES.md「Mobile Sidebar Swipe Gesture」第 188-195 行；docs/spec/03-ui-adjustments.md 第 19 節第 95-120 行）：
-// - 只在手機上運作（FEATURES.md:190）；以 User-Agent 判斷裝置型態，回報觸控點的桌機仍是桌機（03-ui-adjustments.md:98）。
-// - 在畫面中央 80% 區域內水平滑動：右滑開啟側邊欄、左滑關閉（FEATURES.md:192；03-ui-adjustments.md:99-101、110）。
-// - 只有明確的水平滑動才觸發：距離 ≥ 50px、以水平為主（|dx| > |dy| × 1.5）、歷時 < 500ms（FEATURES.md:193；03-ui-adjustments.md:105-107）。
-// - 跟隨總開關，沒有獨立開關（FEATURES.md:195），切換即時生效（03-ui-adjustments.md:114）。
+// - 只在手機上運作（FEATURES.md:190）；以 User-Agent 判斷裝置型態，回報觸控點的桌機仍是桌機（03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Mobile Only」）。
+// - 在畫面中央 80% 區域內水平滑動：右滑開啟側邊欄、左滑關閉（FEATURES.md:192；03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Trigger Area Geometry」、「Direction Detection」）。
+// - 只有明確的水平滑動才觸發：距離 ≥ 50px、以水平為主（|dx| > |dy| × 1.5）、歷時 < 500ms（FEATURES.md:193；03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Gesture Recognition Conditions」）。
+// - 跟隨總開關，沒有獨立開關（FEATURES.md:195），切換即時生效（03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Master Switch Integration」）。
 // 瀏覽器是桌機 Chromium，所以用 CDP 模擬一支真實的 Android 手機（Pixel 8 的 User-Agent、platform、觸控點數與 412×915 視窗），
 // 再以 CDP `Input.dispatchTouchEvent` 送出真的觸控事件。觀察的是使用者看得到的結果：DeepSeek 的側邊欄面板是否顯示在畫面內。
 // 只開啟錄製中的對話並滑動（離線通道，沒有任何請求抵達 DeepSeek）；每個測試結束時還原視窗大小、模擬設定與 DeepSeek 記住的側欄收合狀態，寫入的儲存鍵由 settings fixture 還原。
@@ -25,7 +25,7 @@ const TOUCH_DESKTOP = Object.freeze({
     platform: 'Win32',
     maxTouchPoints: 10,
 });
-// Pixel 8 的 CSS 視窗大小。中央 80% 區域為 x ∈ [41.2, 370.8]、y ∈ [91.5, 823.5]（03-ui-adjustments.md:100-101）。
+// Pixel 8 的 CSS 視窗大小。中央 80% 區域為 x ∈ [41.2, 370.8]、y ∈ [91.5, 823.5]（03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Trigger Area Geometry」）。
 const PHONE_VIEWPORT = Object.freeze({ width: 412, height: 915 });
 // DeepSeek 記住側欄收合狀態（"siderCollapsed"）的 localStorage 鍵；設定檔在同一個 worker 的測試之間沿用。
 const LAST_SESSION_KEY = '__appKit_@deepseek/chat_lastSessionValue';
@@ -36,10 +36,10 @@ const RIGHT_SWIPE_START = Object.freeze({ x: 120, y: MID_Y });
 const LEFT_SWIPE_START = Object.freeze({ x: 300, y: MID_Y });
 // 明確的滑動距離，遠超過 50px 門檻（FEATURES.md:193）。
 const CLEAR_DISTANCE_PX = 180;
-// 門檻兩側各取 5px：45px 不足 50px，55px 達到門檻（FEATURES.md:193；03-ui-adjustments.md:105）。
+// 門檻兩側各取 5px：45px 不足 50px，55px 達到門檻（FEATURES.md:193；03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Gesture Recognition Conditions」的條件 a）。
 const BELOW_THRESHOLD_PX = 45;
 const ABOVE_THRESHOLD_PX = 55;
-// 快速滑動的總歷時，遠低於 500ms；慢速拖曳的總歷時，遠高於 500ms（FEATURES.md:193；03-ui-adjustments.md:107）。
+// 快速滑動的總歷時，遠低於 500ms；慢速拖曳的總歷時，遠高於 500ms（FEATURES.md:193；03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Gesture Recognition Conditions」的條件 c）。
 const FAST_MS = 150;
 const SLOW_MS = 800;
 // 證明「沒有發生」的觀察窗長度；觀察窗本身就是斷言。
@@ -49,7 +49,7 @@ const FIRST_SWIPE_RETRY_MS = 15_000;
 const FIRST_SWIPE_ATTEMPT_MS = 2_000;
 // 觸控移動拆成幾步送出，模擬手指連續移動。
 const MOVE_STEPS = 5;
-// 擴充功能找到按鈕前每 500ms 重試一次（docs/architecture/content-ui.md:186）；桌機情境在幾倍於此間隔的時間內反覆滑動，晚綁定也逃不過。
+// 擴充功能找到按鈕前每 500ms 重試一次（docs/spec/03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture）；桌機情境在幾倍於此間隔的時間內反覆滑動，晚綁定也逃不過。
 const DESKTOP_SWIPE_ROUNDS = 3;
 
 const test = base.extend({
@@ -164,7 +164,7 @@ test.describe('mobile sidebar swipe', { tag: '@offline' }, () => {
         await loadAs(ANDROID_PHONE);
         await armSwipe(page, touch);
 
-        // FEATURES.md:193、03-ui-adjustments.md:105：|dx| ≥ 50px 才觸發，兩個方向都一樣。
+        // FEATURES.md:193、03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Gesture Recognition Conditions」的條件 a：|dx| ≥ 50px 才觸發，兩個方向都一樣。
         await swipe(touch, RIGHT_SWIPE_START, { dx: BELOW_THRESHOLD_PX });
         await expectStaysClosed(page, `a ${BELOW_THRESHOLD_PX}px right swipe must not open the sidebar`);
         await swipe(touch, RIGHT_SWIPE_START, { dx: ABOVE_THRESHOLD_PX });
@@ -181,7 +181,7 @@ test.describe('mobile sidebar swipe', { tag: '@offline' }, () => {
         await loadAs(ANDROID_PHONE);
         await armSwipe(page, touch);
 
-        // FEATURES.md:192、03-ui-adjustments.md:110：左滑只會關閉側邊欄。
+        // FEATURES.md:192、03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Direction Detection」：左滑只會關閉側邊欄。
         await swipe(touch, LEFT_SWIPE_START, { dx: -CLEAR_DISTANCE_PX });
         await expectStaysClosed(page, 'a left swipe must not open a closed sidebar');
     });
@@ -193,7 +193,7 @@ test.describe('mobile sidebar swipe', { tag: '@offline' }, () => {
         await swipe(touch, RIGHT_SWIPE_START, { dx: CLEAR_DISTANCE_PX });
         await expectPanel(page, true, 'a right swipe opens the sidebar (control)');
 
-        // FEATURES.md:192、03-ui-adjustments.md:110：右滑只會開啟側邊欄。
+        // FEATURES.md:192、03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Direction Detection」：右滑只會開啟側邊欄。
         await swipe(touch, RIGHT_SWIPE_START, { dx: CLEAR_DISTANCE_PX });
         await expectStaysOpen(page, 'a right swipe must not close an open sidebar');
     });
@@ -206,7 +206,7 @@ test.describe('mobile sidebar swipe', { tag: '@offline' }, () => {
         // FEATURES.md:193：垂直捲動不會觸發。
         await swipe(touch, RIGHT_SWIPE_START, { dx: 0, dy: -CLEAR_DISTANCE_PX });
         await expectStaysClosed(page, 'a vertical scroll must not open the sidebar');
-        // 03-ui-adjustments.md:106：|dx| > |dy| × 1.5 才算水平為主；60 不大於 50 × 1.5 = 75。
+        // 03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Gesture Recognition Conditions」的條件 b：|dx| > |dy| × 1.5 才算水平為主；60 不大於 50 × 1.5 = 75。
         await swipe(touch, RIGHT_SWIPE_START, { dx: 60, dy: 50 });
         await expectStaysClosed(page, 'a 60px right / 50px down swipe is not mostly horizontal and must not open the sidebar');
         // 60 大於 30 × 1.5 = 45，且 60 ≥ 50：水平為主的斜向滑動會觸發。
@@ -219,7 +219,7 @@ test.describe('mobile sidebar swipe', { tag: '@offline' }, () => {
         await loadAs(ANDROID_PHONE);
         await armSwipe(page, touch);
 
-        // FEATURES.md:193、03-ui-adjustments.md:107：歷時 < 500ms 才觸發。
+        // FEATURES.md:193、03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Gesture Recognition Conditions」的條件 c：歷時 < 500ms 才觸發。
         await swipe(touch, RIGHT_SWIPE_START, { dx: CLEAR_DISTANCE_PX, durationMs: SLOW_MS });
         await expectStaysClosed(page, `a right drag lasting ${SLOW_MS}ms must not open the sidebar`);
         await swipe(touch, RIGHT_SWIPE_START, { dx: CLEAR_DISTANCE_PX, durationMs: FAST_MS });
@@ -231,16 +231,16 @@ test.describe('mobile sidebar swipe', { tag: '@offline' }, () => {
         await loadAs(ANDROID_PHONE);
         await armSwipe(page, touch);
 
-        // FEATURES.md:192、03-ui-adjustments.md:100：起點 x 須在 [41.2, 370.8]；x = 30 落在左側邊界內。
+        // FEATURES.md:192、03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Trigger Area Geometry」：起點 x 須在 [41.2, 370.8]；x = 30 落在左側邊界內。
         await swipe(touch, { x: 30, y: MID_Y }, { dx: CLEAR_DISTANCE_PX });
         await expectStaysClosed(page, 'a right swipe starting in the left 10% margin must not open the sidebar');
-        // 03-ui-adjustments.md:101：起點 y 須在 [91.5, 823.5]；y = 70 落在頂端邊界內。
+        // 03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Trigger Area Geometry」：起點 y 須在 [91.5, 823.5]；y = 70 落在頂端邊界內。
         await swipe(touch, { x: RIGHT_SWIPE_START.x, y: 70 }, { dx: CLEAR_DISTANCE_PX });
         await expectStaysClosed(page, 'a right swipe starting in the top 10% margin must not open the sidebar');
         await swipe(touch, { x: 55, y: MID_Y }, { dx: CLEAR_DISTANCE_PX });
         await expectPanel(page, true, 'a right swipe starting just inside the left margin opens the sidebar');
 
-        // 03-ui-adjustments.md:100：x = 385 落在右側邊界內。
+        // 03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Trigger Area Geometry」：x = 385 落在右側邊界內。
         await swipe(touch, { x: 385, y: MID_Y }, { dx: -CLEAR_DISTANCE_PX });
         await expectStaysOpen(page, 'a left swipe starting in the right 10% margin must not close the sidebar');
         await swipe(touch, LEFT_SWIPE_START, { dx: -CLEAR_DISTANCE_PX });
@@ -254,7 +254,7 @@ test.describe('mobile sidebar swipe', { tag: '@offline' }, () => {
         const overlay = page.locator(PRESET_OVERLAY_SELECTOR);
         await expect(overlay, 'the preset overlay is shown while the master switch is on (precondition)').toBeVisible();
 
-        // FEATURES.md:195：跟隨總開關；03-ui-adjustments.md:114：切換即時生效，不需重新載入。
+        // FEATURES.md:195：跟隨總開關；03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Master Switch Integration」：切換即時生效，不需重新載入。
         await settings.set({ isEnabled: false });
         await expect(overlay, 'the page has applied the master switch off (sync point)').toBeHidden();
         await swipe(touch, RIGHT_SWIPE_START, { dx: CLEAR_DISTANCE_PX });
@@ -269,7 +269,7 @@ test.describe('mobile sidebar swipe', { tag: '@offline' }, () => {
         await pinSettings(settings);
         await loadAs(TOUCH_DESKTOP);
 
-        // FEATURES.md:190：只在手機上運作；03-ui-adjustments.md:98：桌機 User-Agent 即使回報觸控點仍是桌機。
+        // FEATURES.md:190：只在手機上運作；03-ui-adjustments.md §19 Mobile Sidebar Swipe Gesture「Mobile Only」：桌機 User-Agent 即使回報觸控點仍是桌機。
         // 同樣的窄版面、同樣的手勢，分幾輪滑動，涵蓋擴充功能每 500ms 重試綁定的時間。
         for (let round = 1; round <= DESKTOP_SWIPE_ROUNDS; round += 1) {
             await swipe(touch, RIGHT_SWIPE_START, { dx: CLEAR_DISTANCE_PX });

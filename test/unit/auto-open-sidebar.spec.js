@@ -397,7 +397,7 @@ describe('collapsed episodes on a reused rail node', () => {
     });
 });
 
-// Lifecycle contract (docs/architecture/content-interaction.md): enable() resets the episode state, registers the resize listener, scans once and starts the observer; disable() disconnects the observer, removes the resize listener and resets the episode state. The module is exposed as window.DSstudio.AutoOpenSidebar.
+// Lifecycle contract: enable() resets the episode state, registers the resize listener, scans once and starts the observer; disable() disconnects the observer, removes the resize listener and resets the episode state (docs/spec/04-features.md §25 Auto Open Sidebar "Detection" states the scan and the observer on activation, and the release of the observer and the resize listener on deactivation). The module is exposed as window.DSstudio.AutoOpenSidebar.
 describe('lifecycle and guard edges', () => {
     const api = () => window.DSstudio.AutoOpenSidebar;
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * GoToTop — wrapper MutationObserver behavior (re-injection, visibility preservation, solo/stacked transitions, debounce).
- * Requirements: docs/architecture/content-ui.md GoTop section ("A MutationObserver ... watches the outer wrapper"), docs/spec/03-ui-adjustments.md section 18.
+ * Requirements: docs/spec/03-ui-adjustments.md section 18 ("SPA Resilience": "A wrapper observer monitors the outer container").
  * Shared fixtures: test/helpers/go-top-fixtures.js
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';

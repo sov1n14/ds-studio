@@ -9,7 +9,7 @@
  * - 'duplicate': no chrome.windows.remove for that window, its session key stays, no chrome.windows.update({ focused: true });
  * - any other answer, no answer within about 1000 ms, a rejection (no receiver), a resolved undefined or a synchronous throw: the window is removed and its session key deleted;
  * - the tracked windows are handled in parallel, so two windows that never answer are both removed after one wait of about 1000 ms, not two;
- * - the editor bounds its own save wait below the caller's 1000 ms (docs/architecture/POPUP.md, requestEditorFlush), so a save that never settles still reaches the caller as 'timeout' instead of a missing reply.
+ * - the editor bounds its own save wait below the caller's 1000 ms (requestEditorFlush; the caller's 1 s wait is in docs/spec/01-prompt-system.md §1 Prompt Group Management "Standalone Prompt Editor Window"), so a save that never settles still reaches the caller as 'timeout' instead of a missing reply.
  *
  * Real modules: background/editor-window-routes.js, the editor page (popup/editor/editor.js and its parts, through test/helpers/editor-window-harness.js), StorageManager, the in-memory chrome.storage. Doubles: chrome.storage.session, chrome.windows and chrome.runtime.sendMessage (test/helpers/editor-window-flush-doubles.js). The DSS_CLOSE_EDITOR_WINDOWS message of the content script reaches the route by calling the listener the route registered on chrome.runtime.onMessage.
  */
@@ -31,7 +31,7 @@ const SERVICE_WORKER_SENDER = { id: 'test-extension-id', url: 'chrome-extension:
 const PROMPT_CLOSE_BOUND_MS = 400;
 // The background waits for the flush answer at most about 1000 ms; these tests allow 1500 ms.
 const WAIT_CAP_BOUND_MS = 1500;
-// requestEditorFlush gives up on the editor's reply after 1000 ms (docs/architecture/POPUP.md); the editor must answer before it.
+// requestEditorFlush gives up on the editor's reply after 1000 ms (docs/spec/01-prompt-system.md §1 Prompt Group Management "Standalone Prompt Editor Window"); the editor must answer before it.
 const CALLER_FLUSH_DEADLINE_MS = 1000;
 const FLUSH_STATUS = globalThis.DSS_EDITOR_WINDOW.FLUSH_STATUS;
 

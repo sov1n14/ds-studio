@@ -5,7 +5,7 @@ import { populateDefaults } from '../helpers/storage-manager-defaults.js';
 const K = StorageManager.KEYS;
 
 /**
- * Requirement (user decision): the device bookkeeping keys dsLocalAuth and dsOversizedKeys, and the restore records restored_messages, are local only (docs/spec/05-data-storage.md, docs/architecture/STORAGE.md). No StorageManager write path that copies local keys into chrome.storage.sync may write them there: neither the initialize() default fill and migration push, nor the resolveSyncConflict() write-back. Their local values stay as they were. Stale copies already in sync are out of scope.
+ * Requirement (user decision): the device bookkeeping keys dsLocalAuth and dsOversizedKeys, and the restore records restored_messages, are local only (docs/spec/05-data-storage.md). No StorageManager write path that copies local keys into chrome.storage.sync may write them there: neither the initialize() default fill and migration push, nor the resolveSyncConflict() write-back. Their local values stay as they were. Stale copies already in sync are out of scope.
  *
  * Keys are spelled as the documented storage names, so the test does not depend on how the implementation names its constants.
  */
@@ -96,7 +96,7 @@ describe('StorageManager: local-only keys never reach chrome.storage.sync', () =
     });
 
     describe('resolveSyncConflict() write-back', () => {
-        // Local dsLocalAuth is not asserted here: the write-back pushes pinnedPresetId to sync, and a successful sync write removes its keys from dsLocalAuth (docs/architecture/STORAGE.md, Write path, On Success).
+        // Local dsLocalAuth is not asserted here: the write-back pushes pinnedPresetId to sync, and a successful sync write removes its keys from dsLocalAuth (docs/spec/05-data-storage.md "Implementation Details", Retry Queue (`dsLocalAuth`)).
         it('writes neither dsLocalAuth nor dsOversizedKeys to sync, and keeps the local dsOversizedKeys list', async () => {
             await populateDefaults();
             await chrome.storage.local.set({

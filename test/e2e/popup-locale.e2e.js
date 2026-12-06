@@ -5,9 +5,9 @@ import { closeExtensionPages, openPopup } from './helpers/popup.js';
 import { dragSelectTwoReplyParagraphs } from './helpers/quote.js';
 import { readBothAreas, setSync } from './helpers/settings.js';
 
-// The popup language switcher (docs/spec/02-popup-ui.md:14): the globe button #localeSwitcherBtn opens #localePanel, which switches between Traditional Chinese (zh_TW) and English (en); the popup reloads after switching (also docs/architecture/POPUP.md:302).
-// The choice persists (docs/architecture/POPUP.md:300, docs/spec/05-data-storage.md:112): the extension keeps it in chrome.storage.sync under ds_studio_locale and mirrors it into the localStorage of each origin that loads i18n.js (the extension origin and the DeepSeek page), so a reopened popup shows the same language.
-// Open DeepSeek pages follow without a reload (docs/architecture/POPUP.md:303, docs/architecture/content-interaction.md:55): the Quote Reply button label (docs/FEATURES.md:280) changes live.
+// The popup language switcher (docs/spec/02-popup-ui.md §7 Extension Popup Menu "Language switcher"): the globe button #localeSwitcherBtn opens #localePanel, which switches between Traditional Chinese (zh_TW) and English (en); the popup reloads after switching.
+// The choice persists (docs/spec/05-data-storage.md "Storage Structure", ds_studio_locale row): the extension keeps it in chrome.storage.sync under ds_studio_locale and mirrors it into the localStorage of each origin that loads i18n.js (the extension origin and the DeepSeek page), so a reopened popup shows the same language.
+// Open DeepSeek pages follow without a reload (docs/FEATURES.md "Language Switcher"): the Quote Reply button label (docs/FEATURES.md:280) changes live.
 // Every test snapshots the sync key, the extension-origin localStorage entry and, when a DeepSeek page is open, the DeepSeek-origin localStorage entry the content script mirrors into, and puts all of them back in fixture teardown, which runs even when the test fails or times out.
 // The offline lane opens the recorded conversation with the most thinking replies (`withThinking`); it is only read (a text selection), never sent to, renamed or deleted.
 
@@ -15,7 +15,7 @@ const LOCALE_KEY = 'ds_studio_locale';
 const RESTORE_ATTEMPTS = 5;
 const RESTORE_SETTLE_MS = 500;
 
-// Expected copy per locale: the labels are named in docs/spec/02-popup-ui.md:9 ("Global Prompt" label), docs/FEATURES.md:167 ("Collapse Thinking Process"), docs/spec/02-popup-ui.md:19 (Export button), docs/spec/02-popup-ui.md:14 (globe button) and docs/FEATURES.md:280 ("Quote Reply"); the exact strings are copied from utils/i18n.locales.zhTW.js and utils/i18n.locales.en.js (keys globalPromptLabel, hideThinkingLabel, exportMarkdownButton, switchLanguageTitle, quoteReplyBtnLabel).
+// Expected copy per locale: the labels are named in docs/spec/02-popup-ui.md §7 Extension Popup Menu "Two-column layout" ("Global Prompt" label), docs/FEATURES.md:167 ("Collapse Thinking Process"), docs/spec/02-popup-ui.md §7 Extension Popup Menu "Export button", docs/spec/02-popup-ui.md §7 Extension Popup Menu "Language switcher" (globe button) and docs/FEATURES.md:280 ("Quote Reply"); the exact strings are copied from utils/i18n.locales.zhTW.js and utils/i18n.locales.en.js (keys globalPromptLabel, hideThinkingLabel, exportMarkdownButton, switchLanguageTitle, quoteReplyBtnLabel).
 const COPY = Object.freeze({
     zh_TW: Object.freeze({
         globalPrompt: '全域提示詞',

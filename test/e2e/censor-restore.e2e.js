@@ -82,7 +82,7 @@ function censoredThinkBody() {
     ].join('');
 }
 
-/** 一筆還原記錄，形狀依 docs/spec/04-features.md:76。 */
+/** 一筆還原記錄，形狀依 docs/spec/04-features.md §20 Censor Reply Restore「Storage Records」。 */
 function record(session, messageId, content, restoredAt, promptKey) {
     return { message_id: messageId, fragments: [{ id: 1, type: 'RESPONSE', content }], thinking_elapsed_secs: 0, chat_session_id: session, prompt_key: promptKey, censored: true, restored_at: restoredAt };
 }
@@ -139,7 +139,7 @@ function toolbarButtons(item) {
     return item.locator(DSSelectors.MESSAGE_TOOLBAR_SELECTOR).locator(`:scope > ${DSSelectors.ICON_BUTTON_ROLE_SELECTOR}`);
 }
 
-/** 前提：DeepSeek 自己把審查回覆工具列的第 2、5 個按鈕顯示為停用（docs/spec/04-features.md:74 的審查特徵）。 */
+/** 前提：DeepSeek 自己把審查回覆工具列的第 2、5 個按鈕顯示為停用（docs/spec/04-features.md §20 Censor Reply Restore「Censorship Detection」的審查特徵）。 */
 async function expectCensoredToolbar(item) {
     for (const index of [1, 4]) {
         await expect(toolbarButtons(item).nth(index), `assumption: DeepSeek itself renders toolbar button ${index + 1} of a CONTENT_FILTER reply as ds-button--disabled; no live moderation capture confirms this (precondition)`).toHaveClass(/(^|\s)ds-button--disabled(\s|$)/, { timeout: 30_000 });
@@ -208,9 +208,9 @@ test.describe('censored reply restoration', { tag: '@offline' }, () => {
         expect(saved.censored, 'the record is marked censored').toBe(true);
         expect(saved.chat_session_id, 'the record belongs to the conversation in the URL').toBe(sessionId);
         expect(saved.message_id, 'the record holds the reply message id from the stream').toBe(REPLY_MESSAGE_ID);
-        // docs/spec/04-features.md:76 只說 prompt_key 是「正規化後的使用者提問」，沒有定義正規化規則，所以只斷言它保留提問的字；它的配對作用由之後兩個從記錄還原的測試涵蓋。
+        // docs/spec/04-features.md §20 Censor Reply Restore「Storage Records」只說 prompt_key 是「正規化後的使用者提問」，沒有定義正規化規則，所以只斷言它保留提問的字；它的配對作用由之後兩個從記錄還原的測試涵蓋。
         expect(saved.prompt_key, 'prompt_key, the normalized user prompt, keeps the words of the sent prompt').toEqual(expect.stringContaining(PROMPT));
-        // docs/spec/05-data-storage.md:35：超過 200 筆時依 restored_at 保留最新的記錄，所以它是儲存當下的時間。
+        // docs/spec/05-data-storage.md §13 JSON Backup and Restore「Import merge rule」：超過 200 筆時依 restored_at 保留最新的記錄，所以它是儲存當下的時間。
         expect(saved.restored_at, 'restored_at is not before the send started').toBeGreaterThanOrEqual(startedAt);
         expect(saved.restored_at, 'restored_at is not after the record was observed').toBeLessThanOrEqual(savedBy);
         expect(saved.fragments.filter((fragment) => fragment.type === 'RESPONSE').map((fragment) => fragment.content), 'the record holds the original reply text').toEqual([ORIGINAL_REPLY]);

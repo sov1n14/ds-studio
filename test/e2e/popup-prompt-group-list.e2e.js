@@ -10,7 +10,7 @@ import { expectNoPageWithin } from './helpers/observation.js';
 import { readBothAreas } from './helpers/settings.js';
 
 // The popup prompt-group list: search filter, delete one, delete all, the pin after a delete, and the pencil with the blank option.
-// Sources: docs/FEATURES.md lines 38, 42, 43, 47, 50 and 75; docs/spec/01-prompt-system.md lines 13, 14 and 100; docs/spec/02-popup-ui.md lines 10 and 11; docs/architecture/POPUP.md line 19.
+// Sources: docs/FEATURES.md lines 38, 42, 43, 47, 50 and 75; docs/spec/01-prompt-system.md §1 Prompt Group Management "Delete flow" and "Delete all at once (v4.10.0)", docs/spec/01-prompt-system.md §6 Blank Option Mode (No-Op Mode) "Selection after deletion"; docs/spec/02-popup-ui.md §7 Extension Popup Menu "Prompt group selector" and "Pencil edit buttons".
 // Every group is seeded by the test, so a delete never touches the profile's own groups; every touched storage key is restored after the test.
 
 const EDITOR_PATH = '/popup/editor/editor.html';
@@ -48,7 +48,7 @@ test.describe('popup prompt group list', { tag: '@offline' }, () => {
         const emptyHint = popup.locator('#presetSelectEmptyHint');
         expect(await popupVisibleGroupNames(popup), 'every seeded group is listed before any search (precondition)').toEqual(allNames);
 
-        // docs/FEATURES.md:38 and docs/spec/02-popup-ui.md:10: typing filters the group names in real time.
+        // docs/FEATURES.md:38 and docs/spec/02-popup-ui.md §7 Extension Popup Menu "Prompt group selector": typing filters the group names in real time.
         await humanType(search, 'banana');
         await expect.poll(() => popupVisibleGroupNames(popup), { message: 'a keyword lists only the group whose name contains it' }).toEqual([banana.name]);
         await expect(emptyHint, 'the no-match hint stays hidden while a group matches').toBeHidden();
@@ -77,7 +77,7 @@ test.describe('popup prompt group list', { tag: '@offline' }, () => {
         const popup = await openPopup(context, extensionId);
         await openPopupGroupList(popup);
 
-        // docs/FEATURES.md:43, docs/spec/01-prompt-system.md:13 and docs/architecture/POPUP.md:19: the row ✕ opens a confirmation with a danger-styled confirm button.
+        // docs/FEATURES.md:43 and docs/spec/01-prompt-system.md §1 Prompt Group Management "Delete flow": the row ✕ opens a confirmation with a danger-styled confirm button.
         await (await popupDeleteButton(popup, deleted.name)).click();
         await answerPopupConfirmation(popup, false);
         await openPopupGroupList(popup);
@@ -109,7 +109,7 @@ test.describe('popup prompt group list', { tag: '@offline' }, () => {
         await (await popupDeleteButton(popup, picked.name)).click();
         await answerPopupConfirmation(popup, true);
 
-        // docs/spec/01-prompt-system.md:13 and line 100: deleting the active group resets to the empty state instead of picking another group.
+        // docs/spec/01-prompt-system.md §1 Prompt Group Management "Delete flow" and docs/spec/01-prompt-system.md §6 Blank Option Mode (No-Op Mode) "Selection after deletion": deleting the active group resets to the empty state instead of picking another group.
         await expect(popupPickedGroup(popup), 'the trigger shows the blank option, not the remaining group').toHaveText(blankLabel);
         // docs/FEATURES.md:42: the pencil is disabled when no group is selected.
         await expect(popup.locator('#editPresetBtn'), 'the pencil is disabled once the picked group is deleted').toBeDisabled();
@@ -126,7 +126,7 @@ test.describe('popup prompt group list', { tag: '@offline' }, () => {
         await pickGroupInPopup(popup, groups[0].name);
         await openPopupGroupList(popup);
 
-        // docs/FEATURES.md:50 and docs/spec/01-prompt-system.md:14: hovering the blank row reveals a delete-all button that deletes every group after a confirmation.
+        // docs/FEATURES.md:50 and docs/spec/01-prompt-system.md §1 Prompt Group Management "Delete all at once (v4.10.0)": hovering the blank row reveals a delete-all button that deletes every group after a confirmation.
         await (await popupDeleteAllButton(popup)).click();
         await answerPopupConfirmation(popup, false);
         await openPopupGroupList(popup);
@@ -139,7 +139,7 @@ test.describe('popup prompt group list', { tag: '@offline' }, () => {
         await expect.poll(() => popupGroupNames(popup), { message: 'confirming delete all empties the list' }).toEqual([]);
         await expect(popupBlankRow(popup), 'the blank option always stays in the list').toBeVisible();
         await expect(popupPickedGroup(popup), 'confirming delete all picks the blank option').toHaveText(blankLabel);
-        // docs/FEATURES.md:42 and docs/spec/02-popup-ui.md:11: the pencil is disabled with the blank option.
+        // docs/FEATURES.md:42 and docs/spec/02-popup-ui.md §7 Extension Popup Menu "Pencil edit buttons": the pencil is disabled with the blank option.
         await expect(popup.locator('#editPresetBtn'), 'the pencil is disabled after delete all').toBeDisabled();
 
         await popup.close();
@@ -163,7 +163,7 @@ test.describe('popup prompt group list', { tag: '@offline' }, () => {
         await answerPopupConfirmation(popup, true);
         await openPopupGroupList(popup);
         await expect(popupGroupRow(popup, other.name), 'the other group is deleted (precondition)').toHaveCount(0);
-        // docs/FEATURES.md:47 and docs/spec/01-prompt-system.md:100 clear the default only when the deleted group is the default.
+        // docs/FEATURES.md:47 and docs/spec/01-prompt-system.md §6 Blank Option Mode (No-Op Mode) "Selection after deletion" clear the default only when the deleted group is the default.
         await expect(await popupPinButton(popup, pinned.name), 'deleting another group keeps the pin lit').toHaveAttribute('aria-pressed', 'true');
         await inNewHomeTab(context, async (tab) => {
             await expect(presetOverlay(tab), 'a new conversation still opens with the pinned group').toContainText(pinned.name);
@@ -171,7 +171,7 @@ test.describe('popup prompt group list', { tag: '@offline' }, () => {
 
         await (await popupDeleteButton(popup, pinned.name)).click();
         await answerPopupConfirmation(popup, true);
-        // docs/FEATURES.md:47 and docs/spec/01-prompt-system.md:100: deleting the default group clears pinnedPresetId to an empty string.
+        // docs/FEATURES.md:47 and docs/spec/01-prompt-system.md §6 Blank Option Mode (No-Op Mode) "Selection after deletion": deleting the default group clears pinnedPresetId to an empty string.
         await expectPinnedIdInBothAreas(context, '', 'deleting the pinned group clears pinnedPresetId to an empty string');
         await inNewHomeTab(context, async (tab) => {
             await expectOverlayNeverShows(tab, pinned.name, 'a new conversation no longer opens with the deleted default');
@@ -192,7 +192,7 @@ test.describe('popup prompt group list', { tag: '@offline' }, () => {
 
         await (await popupDeleteAllButton(popup)).click();
         await answerPopupConfirmation(popup, true);
-        // docs/FEATURES.md:47 and docs/spec/01-prompt-system.md:100; docs/architecture/POPUP.md:19 applies the same pin clearing to delete all.
+        // docs/FEATURES.md:47 and docs/spec/01-prompt-system.md §6 Blank Option Mode (No-Op Mode) "Selection after deletion"; docs/spec/01-prompt-system.md §1 Prompt Group Management applies the same pin clearing to delete all.
         await expectPinnedIdInBothAreas(context, '', 'delete all clears pinnedPresetId to an empty string');
         await inNewHomeTab(context, async (tab) => {
             await expectOverlayNeverShows(tab, groups[0].name, 'a new conversation no longer opens with the deleted default');
@@ -208,7 +208,7 @@ test.describe('popup prompt group list', { tag: '@offline' }, () => {
         const blankLabel = await popupBlankLabel(popup);
         await expect(popupPickedGroup(popup), 'the popup opens on the blank option (precondition)').toHaveText(blankLabel);
 
-        // docs/FEATURES.md:42 and line 75, docs/spec/02-popup-ui.md:11: the pencil is disabled while the blank option is selected.
+        // docs/FEATURES.md:42 and line 75, docs/spec/02-popup-ui.md §7 Extension Popup Menu "Pencil edit buttons": the pencil is disabled while the blank option is selected.
         await expect(pencil, 'the pencil is disabled with the blank option').toBeDisabled();
         // The person's pause comes before the window opens, so the click lands at its start and the whole window watches for an editor.
         await humanPause();

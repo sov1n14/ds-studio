@@ -1,7 +1,7 @@
 /**
  * background/editor-window-routes.js — how install() reads the flush request channel in each load context, and that the close route it registers really closes the tracked editor windows.
  *
- * Requirements (file header of the route module; docs/ARCHITECTURE.md "Editor Window Auto-Close"; docs/architecture/POPUP.md "Flush requests"):
+ * Requirements (file header of the route module; the save request before the close is in docs/spec/01-prompt-system.md §1 Prompt Group Management "Standalone Prompt Editor Window"):
  *  - The service worker loads the route with importScripts after utils/editor-flush-channel.js, so the route takes requestEditorFlush from globalThis.DSSEditorFlushChannel. A classic importScripts context has no `require`; when the channel global is missing there, install() throws an error that names DSSEditorFlushChannel, and registers no listener.
  *  - Node.js tests load the route with require and load the channel first.
  *  - DSS_CLOSE_EDITOR_WINDOWS: for each editor-window id stored in chrome.storage.session, send DSS_FLUSH_EDITOR_WINDOW { slot } first, then chrome.windows.remove() the window and remove its key; reply { ok: true }.

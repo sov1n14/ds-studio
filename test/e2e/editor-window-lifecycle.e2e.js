@@ -11,7 +11,7 @@ import { inNewHomeTab } from './helpers/prompt-capture.js';
 import { readBothAreas } from './helpers/settings.js';
 
 // 提示詞群組編輯器視窗的生命週期：開啟時的焦點、鉛筆按鈕的單例規則、切回 DeepSeek 分頁時的自動關閉與關閉前存檔、重複名稱時視窗保持開啟。
-// 依據 docs/FEATURES.md:49、docs/spec/01-prompt-system.md:12 與 :22、docs/spec/02-popup-ui.md:11、docs/architecture/POPUP.md:15、:317 與 :333。
+// 依據 docs/FEATURES.md:49、docs/spec/01-prompt-system.md §1 Prompt Group Management「Rename flow」與「Standalone Prompt Editor Window」、docs/spec/02-popup-ui.md §7 Extension Popup Menu「Pencil edit buttons」。
 // 本檔不送出任何對話；需要 DeepSeek 分頁的測試只開新的首頁分頁，且不輸入、不送出。每個寫入的儲存鍵都在測試後還原。
 
 const EDITOR_PATH = '/popup/editor/editor.html';
@@ -20,13 +20,13 @@ const DEEPSEEK_HOST = new URL(DEEPSEEK_ORIGIN).host;
 // 這個檔案在可見視窗的離線瀏覽器中執行：無頭 Chromium 把每個視窗都回報為有焦點，「編輯器視窗失去焦點後再取得焦點」因此無法觀察。
 test.use({ offlineHeadless: false });
 
-// 「不會發生」的觀察窗：涵蓋編輯器回覆存檔請求的上限（docs/spec/01-prompt-system.md:22 的 1 秒）再加上餘裕。
+// 「不會發生」的觀察窗：涵蓋編輯器回覆存檔請求的上限（docs/spec/01-prompt-system.md §1 Prompt Group Management「Standalone Prompt Editor Window」的 1 秒）再加上餘裕。
 const NO_SECOND_WINDOW_MS = 2_000;
 const STAYS_OPEN_MS = 3_000;
 
 // 觸發 DeepSeek 分頁的 focus 事件。實測依序試過三種方式，只有第三種有效：
 // page.bringToFront() 與 chrome.windows.update(id, { focused: true }) 都讓主視窗取得作業系統焦點（chrome.windows.getAll 回報 focused: true），編輯器視窗卻沒有關閉；
-// 原因是 Playwright 對每個頁面啟用焦點模擬，頁面不再收到真實視窗焦點變化產生的 focus 事件。docs/architecture/POPUP.md:333 寫明自動關閉由頁面的 focus 事件驅動，所以直接在頁面 window 上派發 focus 事件。
+// 原因是 Playwright 對每個頁面啟用焦點模擬，頁面不再收到真實視窗焦點變化產生的 focus 事件。自動關閉由頁面的 focus 事件驅動，所以直接在頁面 window 上派發 focus 事件。
 async function focusDeepSeekPage(page) {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 }
@@ -57,7 +57,7 @@ test.describe('prompt group editor window lifecycle', { tag: '@offline' }, () =>
     });
 
     // docs/FEATURES.md:49「name input ... auto-focused with its text left unselected ... the caret sits at the end of the existing name, so typing appends instead of replacing it」
-    // docs/spec/01-prompt-system.md:12「focused but not fully selected ... cursor placed at the end of the name」；docs/architecture/POPUP.md:15「a focused name input ... whose text is not selected」
+    // docs/spec/01-prompt-system.md §1 Prompt Group Management「Rename flow」：「focused but not fully selected ... cursor placed at the end of the name」
     test('opening the editor from the pencil focuses the name field with a collapsed caret at the end, so typing appends to the name', async ({ context, settings, extensionId }) => {
         const group = createTestPreset('lifecycle-caret');
         const suffix = ' appended';
@@ -83,8 +83,8 @@ test.describe('prompt group editor window lifecycle', { tag: '@offline' }, () =>
     });
 
     // docs/FEATURES.md:49「repeatedly clicking the pencil button focuses the existing editor window, and switches it to the requested prompt group when that differs from the one shown」
-    // docs/spec/01-prompt-system.md:12「the same prompt group only focuses the window, and a different one navigates it」；:22「Each target type is a singleton ... the same URL only focuses the window, a different URL switches to the currently active prompt group」
-    // docs/architecture/POPUP.md:317「re-clicking the same group focuses without reloading」
+    // docs/spec/01-prompt-system.md §1 Prompt Group Management「Rename flow」：「the same prompt group only focuses the window, and a different one navigates it」；「Standalone Prompt Editor Window」：「Each target type is a singleton ... the same URL only focuses the window, a different URL switches to the currently active prompt group」
+    // docs/spec/01-prompt-system.md §1 Prompt Group Management「the same URL only focuses the window」
     test('clicking the pencil again refocuses the one open editor window, and after picking another group navigates that same window to it', async ({ context, settings, extensionId }) => {
         const first = createTestPreset('lifecycle-first');
         const second = createTestPreset('lifecycle-second');
@@ -123,7 +123,7 @@ test.describe('prompt group editor window lifecycle', { tag: '@offline' }, () =>
     });
 
     // docs/FEATURES.md:49「Switching back to the DeepSeek tab also closes any open editor window automatically ... the switch back to the DeepSeek tab ... also save[s] unsaved content first, waiting up to 1 s」
-    // docs/spec/01-prompt-system.md:22「so text typed within the 500 ms debounce is written before the window closes」；docs/architecture/POPUP.md:333「only then calls chrome.windows.remove()」
+    // docs/spec/01-prompt-system.md §1 Prompt Group Management「Standalone Prompt Editor Window」：「so text typed within the 500 ms debounce is written before the window closes」
     test('focusing a DeepSeek tab closes the editor window and the edit typed just before is saved by the time it closes', async ({ context, settings, extensionId }) => {
         const group = createTestPreset('lifecycle-autoclose');
         const renamed = group.name + ' renamed';
@@ -159,7 +159,7 @@ test.describe('prompt group editor window lifecycle', { tag: '@offline' }, () =>
     });
 
     // docs/FEATURES.md:49「a name that duplicates another group keeps the window open (behind the DeepSeek page, not raised) with the error shown」
-    // docs/spec/01-prompt-system.md:22「When the save fails because the name duplicates another group, the window is neither closed nor navigated: it keeps the original group and the duplicate-name error」；docs/architecture/POPUP.md:333
+    // docs/spec/01-prompt-system.md §1 Prompt Group Management「Standalone Prompt Editor Window」：「When the save fails because the name duplicates another group, the window is neither closed nor navigated: it keeps the original group and the duplicate-name error」
     // 「不被拉到前面」無法在此驗證：派發的 focus 事件不改變作業系統焦點，視窗前後順序在此不可觀察。
     test('a duplicate group name keeps the editor window open when a DeepSeek tab gets focus, and the duplicate is not saved', async ({ context, settings, extensionId }) => {
         const edited = createTestPreset('lifecycle-edited');

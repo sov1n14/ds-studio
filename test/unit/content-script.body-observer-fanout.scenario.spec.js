@@ -1,7 +1,7 @@
 /**
  * 情境（content-script 的 body 觀察器扇出）：初始化完成後，頁面 body 的 DOM 變動必須觸發 SPA 導覽偵測與浮動選單重掛。
  *
- * 需求（docs/architecture/content-navigation.md）：content script 持有唯一的 document.body childList + subtree 觀察器，回呼扇出到導覽檢查與 scheduleFindAndMount()。
+ * 需求：content script 持有唯一的 document.body childList + subtree 觀察器，回呼扇出到導覽檢查與 scheduleFindAndMount()。
  * - 導覽：DeepSeek 以頁面自己的 history.pushState 切換對話，不觸發 popstate；隨之而來的 DOM 變動讓 content script 發現網址已換到另一個對話，並套用該對話綁定的 preset。
  * - 重掛：React 換掉對話標題列時，浮動選單在 150ms 去抖動後重新掛進新的標題列。
  *

@@ -1,7 +1,7 @@
 /**
  * background/service-worker.js - the message routes the worker installs at top level are live, and its own onMessage listener never holds a sender's channel it does not answer.
  *
- * Requirements (docs/ARCHITECTURE.md "Settings Message Route", "Editor Window Message Route", "Reply Notification Message Route", "Clipboard Write Message Route"; docs/spec/04-features.md §21):
+ * Requirements (docs/spec/04-features.md §23 Settings Read/Write via Messages, §27 Reply-Complete Notification, §26 Auto Copy Reply and Code Blocks "Relay and Write" and §21):
  *   A. A freshly booted worker answers each route it installs at top level: DSS_SET_SETTINGS / DSS_GET_SETTINGS round-trip a local value and reply { ok: true }; DSS_CLOSE_EDITOR_WINDOWS replies { ok: true }; DSS_SHOW_NOTIFICATION with string title and body shows one notification through chrome.notifications.create and replies { ok: true }; DSS_COPY_TO_CLIPBOARD without the optional offscreen permission (chrome.offscreen absent) replies { ok: false, error }.
  *   B. Chrome keeps a sender waiting for a reply only while some onMessage listener returned true. A message type no route handles, and DSS_SCHEDULE_DELETE_RETRY (which only arms the retry alarm and sends no reply), must leave no listener holding the channel, so the sender settles at once.
  *

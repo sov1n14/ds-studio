@@ -15,7 +15,7 @@ import { closeExtensionPages, openPopup } from './helpers/popup.js';
 import { readListScroll, waitForListScrollToSettle } from './helpers/scroll.js';
 
 // 匯出進度提示與取消匯出：以 popup 同樣的 EXPORT_MARKDOWN 訊息啟動匯出，在頁面上的進度提示按下取消，並讀取實際下載的檔案。
-// 預期值來源：docs/spec/04-features.md:15-16（擷取階段文字含則數、取消後按鈕立即停用並改為「Cancelling…」）、:27（不完整註記格式）、:29（無論成功或中斷都還原捲動位置）、:36（中斷仍匯出並顯示警告提示）、:38-42（`## User`、`## DeepSeek` 標題）、:46（檔名）；docs/architecture/EXPORT.md:57-58（註記與警告提示帶實際擷取則數）、:216（cancelled 的原因子句）；docs/FEATURES.md:260-266。
+// 預期值來源：docs/spec/04-features.md §3 Markdown Export「Capture Phase」與「Cancel Button」（擷取階段文字含則數、取消後按鈕立即停用並改為「Cancelling…」）、「External Scroll Interruption Safety Net」（不完整註記格式）、「Scroll Position Restoration」（無論成功或中斷都還原捲動位置）、「Partial Export Never Blocks」（中斷仍匯出並顯示警告提示）、「Output Format」（`## User`、`## DeepSeek` 標題）、「File Name」（檔名）；docs/spec/04-features.md §3 Markdown Export（註記與警告提示帶實際擷取則數）；docs/FEATURES.md:260-266。
 // 只開啟並匯出保留的長對話（唯讀），不送出、不編輯、不刪除任何對話。
 
 test.setTimeout(180_000);
@@ -25,13 +25,13 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const DOWNLOAD_DIR = path.join(os.tmpdir(), 'dss-e2e-export-cancel-downloads');
 const VIEWPORT = { width: 1280, height: 720 };
 const EXPORT_OPTIONS = { includeThinking: false, includeReferences: false };
-// docs/spec/04-features.md:15-16 的英文原文；頁面顯示的是同一語系條目的在地化文字。
+// docs/spec/04-features.md §3 Markdown Export「Capture Phase」與「Cancel Button」的英文原文；頁面顯示的是同一語系條目的在地化文字。
 const CAPTURING_TEXT = 'Capturing full conversation… {count} messages captured';
 const COUNT_PLACEHOLDER = '{count}';
 const CANCELLING_LABEL = 'Cancelling…';
-// docs/spec/04-features.md:27 的註記格式，<clause> 取 docs/architecture/EXPORT.md:216 的 cancelled 子句。
+// docs/spec/04-features.md §3 Markdown Export「External Scroll Interruption Safety Net」的註記格式，<clause> 取 cancelled 子句。
 const CANCELLED_FOOTER = /^> ⚠️ Export may be incomplete \((\d+) messages captured\): the export was cancelled\.$/;
-// docs/spec/04-features.md:46。
+// docs/spec/04-features.md §3 Markdown Export「File Name」。
 const FILE_NAME_PATTERN = /^deepseek-chat-\d{8}-\d{6}\.md$/;
 // 還原後的 scrollTop 與匯出前相差不超過此值（四捨五入與次像素誤差）。
 const SCROLL_RESTORE_TOLERANCE_PX = 2;
@@ -160,7 +160,7 @@ test.describe('export progress toast and cancel', { tag: '@offline' }, () => {
         await recordCancelClick(page);
         // The export finishes within seconds, so Cancel is clicked without a pause to land while it still runs.
         await runUnpaced(() => page.locator(HARVEST_TOAST_CANCEL_SELECTOR).click());
-        const { fileName, filePath, content } = await within(download, CANCELLED_DOWNLOAD_TIMEOUT_MS, 'a cancelled export still downloads the messages captured so far (docs/FEATURES.md:262, docs/spec/04-features.md:36)');
+        const { fileName, filePath, content } = await within(download, CANCELLED_DOWNLOAD_TIMEOUT_MS, 'a cancelled export still downloads the messages captured so far (docs/FEATURES.md:262, docs/spec/04-features.md §3 Markdown Export "Partial Export Never Blocks")');
 
         expectOutsideRepo(filePath);
         expect(fileName, 'file name follows deepseek-chat-YYYYMMDD-HHmmss.md').toMatch(FILE_NAME_PATTERN);

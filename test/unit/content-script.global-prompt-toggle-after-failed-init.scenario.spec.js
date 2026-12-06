@@ -1,7 +1,7 @@
 /**
  * 情境（content script 接線）：content script 初始化在讀到任何設定之前就中止，之後使用者關閉裝置層級的全域提示開關；下一則送出不得再帶全域提示。
  *
- * 需求：docs/FEATURES.md「Global Prompt」（未選群組時開關回退到裝置層級狀態）與 docs/ARCHITECTURE.md「Global prompt toggle subordination」（globalPromptEnabled 變更時重算，使注入結果跟著開關走）；初始化中途失敗後送達的設定變更廣播仍必須生效（docs/spec/01-prompt-system.md：設定即時套用到已開啟的頁面）。
+ * 需求：docs/FEATURES.md「Global Prompt」（未選群組時開關回退到裝置層級狀態）與 docs/spec/01-prompt-system.md §5 Global Prompt「Effective value resolution」（globalPromptEnabled 變更時重算，使注入結果跟著開關走）；初始化中途失敗後送達的設定變更廣播仍必須生效（docs/spec/01-prompt-system.md：設定即時套用到已開啟的頁面）。
  *
  * 為何讓初始化在讀設定前中止：此時頁面尚未持有任何設定快照，開關變更是初始化失敗後第一個要求重算全域提示生效值的廣播；這個廣播必須照樣讓送出依新開關決定，且不得讓設定變更處理失敗。
  *

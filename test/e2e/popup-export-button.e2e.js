@@ -5,8 +5,8 @@ import { humanPause, runUnpaced } from './helpers/human.js';
 import { expectNoDownloadWithin } from './helpers/observation.js';
 import { closeExtensionPages, openPopup, waitForPopupFullyBound } from './helpers/popup.js';
 
-// The popup Export button (docs/spec/02-popup-ui.md:19 "triggers Markdown export on the active chat.deepseek.com tab"), clicked in the popup the way a user does.
-// Expected output: docs/spec/04-features.md:37-46 (title, turns, "## User" / "## DeepSeek" headings, "> **Thinking Process:**" blockquote, file name) and docs/FEATURES.md:271-276 (export options).
+// The popup Export button (docs/spec/02-popup-ui.md §7 Extension Popup Menu "Export button": "triggers Markdown export on the active chat.deepseek.com tab"), clicked in the popup the way a user does.
+// Expected output: docs/spec/04-features.md §3 Markdown Export "Output Format" through "File Name" (title, turns, "## User" / "## DeepSeek" headings, "> **Thinking Process:**" blockquote, file name) and docs/FEATURES.md:271-276 (export options).
 // export.e2e.js covers the content-script side by sending EXPORT_MARKDOWN itself; this spec covers the popup side: its button, its tab lookup and its two export checkboxes.
 // The offline lane exports the recorded conversation with the most thinking replies (`withThinking`); the expected turn and thinking counts come from that recording, not from a fixed number.
 // The conversation is only read (exported), never sent to, renamed or deleted.

@@ -1,7 +1,7 @@
 /**
  * background/service-worker.js - edge inputs of the remediation sweep and of the closing pending-queue broadcast.
  *
- * Requirements (docs/spec/04-features.md §21 "Cross-Device Leases and Heartbeats", docs/FEATURES.md "Tab guard"; docs/ARCHITECTURE.md Layer 2):
+ * Requirements (docs/spec/04-features.md §21 "Cross-Device Leases and Heartbeats", docs/FEATURES.md "Tab guard"; docs/spec/04-features.md §21 Temporary Conversation "Layer 2"):
  *   A. Tab guard: the sweep keeps an expired conversation and renews its lease only when a chat.deepseek.com tab shows it (path /a/chat/s/<uuid>). A tab on another site with the same path does not protect it, and another DeepSeek tab that shows no conversation (the home page) does not stop the guard from seeing the tab that does.
  *   B. Observation records: a confirmed delete removes the conversation's dss-last-seen-change:<uuid> key even when the closing orphan sweep cannot read chrome.storage.local; that failure is logged with console.error under a [DSS] prefix naming the sweep, with the error, and escapes nowhere.
  *   C. Closing broadcast (docs/spec/04-features.md "Single In-Flight Sweep"): every queued job ends by sending the queue snapshot to every tab. A failed tab query is logged with console.error under a [DSS] broadcastPendingUuids prefix, with the error; a query that yields no tab list (no tabs API) counts as no tab and logs nothing; a tab without a numeric id is skipped, and the broadcast still reaches the tabs after it (Chrome rejects tabs.sendMessage with a non-integer tab id synchronously).

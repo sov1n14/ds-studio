@@ -1,7 +1,7 @@
 /**
  * background/editor-window-routes.js install() when the flush request channel (utils/editor-flush-channel.js) is missing.
  *
- * Requirement (file header of the route module, docs/ARCHITECTURE.md "Editor Window Auto-Close"): the route depends on utils/editor-flush-channel.js being loaded first; when the channel is absent, install() fails at once with an error that names DSSEditorFlushChannel, instead of registering a route that cannot ask the editor to save before closing it.
+ * Requirement (file header of the route module, docs/spec/01-prompt-system.md §1 Prompt Group Management "Standalone Prompt Editor Window"): the route depends on utils/editor-flush-channel.js being loaded first; when the channel is absent, install() fails at once with an error that names DSSEditorFlushChannel, instead of registering a route that cannot ask the editor to save before closing it.
  *
  * Trust boundary only: the channel is made absent by removing globalThis.DSSEditorFlushChannel. chrome.runtime.onMessage.addListener is observed so the test can assert that no listener was registered.
  */

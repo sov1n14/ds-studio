@@ -1,7 +1,7 @@
 /**
  * Scenario: what a sync conflict resolution writes, removes and logs, beyond reaching a converged state.
  *
- * Requirement (docs/architecture/STORAGE.md Sync Conflict Logic, docs/spec/05-data-storage.md Resolution Writes and Resolution Failure):
+ * Requirement (docs/spec/05-data-storage.md Resolution Writes and Resolution Failure):
  * - Each merged preset goes to both areas when the cloud copy is missing or older, and to local only when the cloud holds it but local differs; a preset both areas already hold identically is written to neither area.
  * - A preset listed in either area index but absent from the merged result is removed from both areas, and nothing else is removed, including when one area holds no index at all.
  * - When the merge sync read fails, retrySync() (inside syncNow()) and initialize() catch the rejection and log `[DSS] storage-manager retrySync: resolveSyncConflict failed:` or `[DSS] storage-manager initialize: resolveSyncConflict failed:` with the error, which carries the Chrome read-failure reason; initialize() leaves syncInitialized unset.

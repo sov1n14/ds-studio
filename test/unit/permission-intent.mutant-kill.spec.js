@@ -1,7 +1,7 @@
 /**
  * Permission intent (v4.39.3) — targeted tests for behaviors that test/unit/permission-intent.scenario.spec.js leaves unpinned (surviving Stryker mutants in utils/storage-manager.keys.js, background/permission-intent-routes.js and popup/popup.toggles.js).
  *
- * Requirements asserted (docs/architecture/STORAGE.md row `dsPermissionIntent_<name>`, docs/ARCHITECTURE.md "Permission Intent Route", docs/architecture/POPUP.md):
+ * Requirements asserted (docs/spec/05-data-storage.md "Storage Structure" row `dsPermissionIntent_<name>`, docs/spec/04-features.md §26 Auto Copy Reply and Code Blocks "Permission Intent"):
  *   A. Each of the three intents autoCopyReply, autoCopyCode and replyNotification lives in its own chrome.storage.local key, named exactly `dsPermissionIntent_<name>`; the three keys are distinct, nothing reaches chrome.storage.sync, clearing one removes exactly that key, and the pending-intents read returns the names whose key is set.
  *   B. A failure while the service worker completes intents on chrome.permissions.onAdded is logged as console.error("[DSS] permission-intent-routes onAdded:", err), escapes nowhere, and keeps the intent pending.
  *   C. A failure of the open-time cleanup of refused intents in the popup is logged as console.error("[DSS] popup.toggles clearRefusedPermissionIntents:", err), escapes nowhere, and the toggles stay bound.

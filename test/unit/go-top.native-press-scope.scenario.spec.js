@@ -4,7 +4,7 @@
  *
  * Decided behaviour (lead, from the user's answer "按到底部即取消 Go Top"):
  *   - The native-press cancel applies only to a Go Top the user started from the Go Top button. A scroll-to-top started by harvest / export (content/harvest.js _scrollToTopAndSettle awaits GoToTop.scrollToTopAndWait({ timeout: 30000 })) is not cancelled by a native press: it completes and settles successfully, so the export is not aborted.
- *   - A Go Top stopped by the user (a native press, or a second click on the Go Top button) produces no unhandled promise rejection in the page and no [DSS] console.warn: a user stop is silent (docs/architecture/content-ui.md, scrollToTopAndWait() item 7).
+ *   - A Go Top stopped by the user (a native press, or a second click on the Go Top button) produces no unhandled promise rejection in the page and no [DSS] console.warn: a user stop is silent (docs/spec/03-ui-adjustments.md §18 Back to Top Button (GoToTop), "Native Go Down press cancels a button-started scroll").
  *   - The native-press cancel lives only as long as the button-started Go Top: once that Go Top ends, a later export scroll-to-top is again not cancelled by a native press.
  *
  *   S1 — export scroll-to-top + trusted native press mid-scroll → settles { success: true } with the list at the top.

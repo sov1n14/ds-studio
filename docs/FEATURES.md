@@ -275,7 +275,7 @@ The following export behaviors can be controlled in the popup menu:
 
 | Option | Description |
 |-|-|
-| **Include Thinking Process in Export** | Choose whether to include the AI's thinking process in the exported Markdown; it is exported whether or not the on-screen thinking blocks are collapsed (see [Export Architecture](architecture/EXPORT.md)) |
+| **Include Thinking Process in Export** | Choose whether to include the AI's thinking process in the exported Markdown; it is exported whether or not the on-screen thinking blocks are collapsed |
 | **Include Reference Links in Export** | Choose whether to include search reference links (e.g., `[link-1]`) in the exported Markdown |
 
 ## Quote Reply
@@ -336,18 +336,18 @@ The popup offers two interface languages: English and Traditional Chinese (繁�
 - **Popup**: The popup reloads after you pick, so every label appears in the new language.
 - **DeepSeek pages**: Open DeepSeek tabs relabel the extension's in-page text live, with no page refresh.
 - **Default**: Traditional Chinese applies until you pick a language.
-- **Storage**: The choice is saved to cloud sync storage; see [Popup Architecture](architecture/POPUP.md), section "Language / Locale Switcher", for details.
+- **Storage**: The choice is saved to cloud sync storage; see [Storage Structure](spec/05-data-storage.md#storage-structure).
 
 ## Cloud Sync Conflict Handling
 
 All setting changes (switching prompt groups, editing content, toggling switches, UI adjustments) are instantly saved to both local browser storage and the cloud sync space (`chrome.storage.sync`).
 
-The conflict dialog covers the first sync of a device: when this device first syncs (or syncs after an upgrade) and this device and the cloud hold different content for the same prompt group with the same `updatedAt` timestamp, the dialog appears; any other difference at that point merges automatically without a dialog, as [Specification §14](spec/05-data-storage.md#14-cloud-sync-and-conflict-handling) describes. After the first sync, edits from several devices follow the regular sync rule: each prompt group keeps the copy with the newer `updatedAt` timestamp, with no dialog; see [Storage Architecture](architecture/STORAGE.md#dual-storage-architecture).
+The conflict dialog covers the first sync of a device: when this device first syncs (or syncs after an upgrade) and this device and the cloud hold different content for the same prompt group with the same `updatedAt` timestamp, the dialog appears; any other difference at that point merges automatically without a dialog, as [Specification §14](spec/05-data-storage.md#14-cloud-sync-and-conflict-handling) describes. After the first sync, edits from several devices follow the regular sync rule: each prompt group keeps the copy with the newer `updatedAt` timestamp, with no dialog; see [Specification §14](spec/05-data-storage.md#14-cloud-sync-and-conflict-handling).
 
 1. The next time you open the popup menu after a detected conflict, a **Cloud Sync Conflict** dialog will appear.
 2. Click **Merge Sync**, and the system will merge prompt groups from both sides by ID, retaining the latest modification (based on the `updatedAt` timestamp). When the cloud cannot be read, a sync-failed message appears, nothing changes, and the dialog returns the next time you open the popup.
 3. Interface settings are overwritten by the cloud version (except device-local toggles like `isEnabled`, the legacy device-level `globalPromptEnabled` fallback, and `isReplyNotificationEnabled`, which are excluded from sync conflict resolution). Each prompt group's own `globalPromptEnabled` field (v4.20.0) lives on the prompt group data itself and therefore syncs and merges along with it.
-4. The popup menu title bar displays real-time sync status (green **Cloud Synced**, red **Not Synced**, or **Too Large — Local Only** when a single prompt group exceeds the per-item sync limit given in [Storage Architecture](architecture/STORAGE.md#dual-storage-architecture), in which case that prompt group is kept locally only and skips cloud sync).
+4. The popup menu title bar displays real-time sync status (green **Cloud Synced**, red **Not Synced**, or **Too Large — Local Only** when a single prompt group exceeds the per-item sync limit given in [Storage Structure](spec/05-data-storage.md#storage-structure), in which case that prompt group is kept locally only and skips cloud sync).
 
 ## Master Switch Linkage
 
@@ -372,8 +372,8 @@ This ensures one-click disabling of all extension behaviors.
 
 ## Legacy Data Migration
 
-When upgrading from v1.6.x, each existing prompt group is migrated automatically with its own name and content, and settings are kept, requiring no manual action. The migration runs when the popup menu or the prompt editor opens; see [Storage Architecture](architecture/STORAGE.md#data-migration). When old-format prompt groups show up again on a device that already uses the current format, the extension adds only the groups it lacks and never removes or re-adds a deleted group, so current prompt groups and their chat bindings stay intact on every device.
+When upgrading from v1.6.x, each existing prompt group is migrated automatically with its own name and content, and settings are kept, requiring no manual action. The migration runs when the popup menu or the prompt editor opens; see [Specification §8](spec/05-data-storage.md#8-data-migration). When old-format prompt groups show up again on a device that already uses the current format, the extension adds only the groups it lacks and never removes or re-adds a deleted group, so current prompt groups and their chat bindings stay intact on every device.
 
 ---
 
-> [Back to README](../README.md) | [Specification](SPEC.md) | [Architecture](ARCHITECTURE.md) | [Changelog](CHANGELOG.md)
+> [Back to README](../README.md) | [Specification](SPEC.md) | [Changelog](CHANGELOG.md)
