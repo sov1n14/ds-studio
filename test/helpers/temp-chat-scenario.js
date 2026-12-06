@@ -30,7 +30,10 @@ export function installBackground(readSettingsStore) {
     installSettingsDouble(readSettingsStore, { writesSettings: false, otherReply: () => ({ ok: true }) });
 }
 
-/** Install the read-write settings route the way background does: SET_SETTINGS writes into the store, and every message other than GET_SETTINGS and SET_SETTINGS gets { ok: true, values: {} }. */
+/**
+ * Install the read-write settings route the way background does: SET_SETTINGS writes into the store, and every message other than GET_SETTINGS and SET_SETTINGS gets { ok: true, values: {} }.
+ * One implementation keyed on message.keys serves both readers: the feature-toggle pipeline asks for ['isEnabled'], the flag module asks for ['dss-temporary-chat-enabled'].
+ */
 export function installSettingsRoute(readSettingsStore) {
     installSettingsDouble(readSettingsStore, { writesSettings: true, otherReply: () => ({ ok: true, values: {} }) });
 }

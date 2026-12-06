@@ -23,8 +23,7 @@ const IS_ENABLED_KEY = StorageManager.KEYS.IS_ENABLED;
 const MSG = () => globalThis.DSS_SETTINGS_MSG;
 
 /**
- * Backing store the fake settings route answers from; re-seeded per test.
- * installSettingsRoute answers GET_SETTINGS / SET_SETTINGS out of it the way background does. One implementation keyed on message.keys serves both readers: the feature-toggle pipeline asks for ['isEnabled'], the flag module asks for ['dss-temporary-chat-enabled'].
+ * Backing store the fake settings route answers from; re-seeded per test. See installSettingsRoute in test/helpers/temp-chat-scenario.js.
  */
 let settingsStore = {};
 /** Fresh instances loaded by loadToggle(); disarmed after each test. */

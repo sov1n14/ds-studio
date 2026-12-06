@@ -35,8 +35,7 @@ function makeNavigateEvent({ destinationUrl, navigationType = 'push' }) {
 }
 
 /**
- * Backing store the fake settings route answers from; re-seeded per test.
- * installSettingsRoute answers GET_SETTINGS / SET_SETTINGS out of it the way background does. The enabled flag reaches this module through TemporaryChatEnabledFlag, which asks background for its value instead of reading chrome.storage.
+ * Backing store the fake settings route answers from; re-seeded per test. See installSettingsRoute in test/helpers/temp-chat-scenario.js. The enabled flag reaches this module through TemporaryChatEnabledFlag, which asks background for its value instead of reading chrome.storage.
  */
 let settingsStore = {};
 
