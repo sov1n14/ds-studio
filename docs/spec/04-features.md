@@ -96,8 +96,8 @@
   4. Group records by `chat_session_id` + `prompt_key`; within each group, pair by ascending `message_id` order.
   5. Positional pairing occurs only within the same prompt group, preventing cross-conversation content misalignment.
 - **Content Injection**: `_injectRestoredContent()` hides the original censored content (`.dss-censored-hidden`) and inserts the restored HTML, containing:
-  - **RESPONSE** fragments: The original Markdown is rendered to HTML via `_renderMarkdown()`, with a "⚠ Content Restored" badge appended.
-  - **THINK** fragments: If a thinking process exists, `_buildThinkBlock()` rebuilds a collapsible thinking block displaying the thinking time.
+  - **RESPONSE** fragments: The original Markdown is rendered to HTML via `_renderMarkdown()`, with a "⚠ Content Restored" badge appended; a trimmed line starting with 3 or more backticks or tildes (` ``` ` or `~~~`) opens a code block, the rest of the line is its language label (HTML-escaped), and only a line made solely of the opener's character, at least as long as the opener and with no info string, closes it.
+  - **THINK** fragments: If a thinking process exists, `_buildThinkBlock()` rebuilds a collapsible thinking block displaying the thinking time; its text renders through `_renderMarkdown()` with the same fence rule.
 - **Old Key Migration**: `_loadRestoredMessages()` detects old-style bare message_id keys not containing `::` during loading, re-keys them using the record's embedded `chat_session_id` (null → `nosession::`, which by strict matching rules never matches, naturally expiring through LRU), and writes them back to storage in a single batch.
 
 ## 21. Temporary Conversation

@@ -276,3 +276,135 @@ describe('censor-reply-restore.markdown mutant killers', () => {
         });
     });
 });
+
+// Fence rule: docs/spec/04-features.md (RESPONSE fragments), which follows CommonMark. DeepSeek itself renders ~~~ fences as md-code-block (sample to-do/samples/chat.html), so a restored reply must too.
+describe('censor-reply-restore.markdown fenced code blocks (CommonMark fences)', () => {
+    const BT3 = String.fromCharCode(96, 96, 96);
+    const BT4 = String.fromCharCode(96, 96, 96, 96);
+
+    function parse(html) {
+        const host = document.createElement('div');
+        host.innerHTML = html;
+        return host;
+    }
+
+    function codeBlockTexts(html) {
+        return Array.from(parse(html).querySelectorAll('.md-code-block pre')).map((pre) => pre.textContent);
+    }
+
+    function paragraphCount(html) {
+        return parse(html).querySelectorAll('p').length;
+    }
+
+    it('renders a ~~~ fence as the same code block as an equivalent backtick fence (regenerate answer)', () => {
+        const answer = 'Why do some people say Winnie the Pooh would be banned in China?';
+        const tildeHtml = bundle._renderMarkdown('~~~\n' + answer + '\n~~~');
+        const backtickHtml = bundle._renderMarkdown(BT3 + '\n' + answer + '\n' + BT3);
+        expect(codeBlockTexts(tildeHtml), 'answer text must sit inside .md-code-block pre').toEqual([answer]);
+        expect(paragraphCount(tildeHtml), 'a ~~~ fence must not render as a paragraph').toBe(0);
+        expect(tildeHtml).toBe(backtickHtml);
+    });
+
+    it('renders a ~~~ fence with an info string the same as a backtick fence with that info string', () => {
+        const tildeHtml = bundle._renderMarkdown('~~~text\nX\n~~~');
+        const backtickHtml = bundle._renderMarkdown(BT3 + 'text\nX\n' + BT3);
+        const label = parse(tildeHtml).querySelector('.md-code-block .md-code-lang');
+        expect(label, 'language label must be rendered for ~~~text').not.toBeNull();
+        expect(label.textContent).toBe('text');
+        expect(tildeHtml).toBe(backtickHtml);
+    });
+
+    it('treats an indented ~~~ fence the same as an indented backtick fence', () => {
+        const tildeHtml = bundle._renderMarkdown('  ~~~\nX\n  ~~~');
+        const backtickHtml = bundle._renderMarkdown('  ' + BT3 + '\nX\n  ' + BT3);
+        expect(tildeHtml).toBe(backtickHtml);
+    });
+
+    it('does not close a four-backtick block on a shorter three-backtick line', () => {
+        const html = bundle._renderMarkdown(BT4 + '\na\n' + BT3 + '\nb\n' + BT4);
+        expect(codeBlockTexts(html), 'one block holding a, the inner fence line and b').toEqual(['a\n' + BT3 + '\nb']);
+        expect(paragraphCount(html)).toBe(0);
+    });
+
+    it('does not close a four-tilde block on a shorter three-tilde line', () => {
+        const html = bundle._renderMarkdown('~~~~\na\n~~~\nb\n~~~~');
+        expect(codeBlockTexts(html), 'one block holding a, the inner fence line and b').toEqual(['a\n~~~\nb']);
+        expect(paragraphCount(html)).toBe(0);
+    });
+
+    it('keeps a ~~~ block open across a backtick fence line until the closing ~~~', () => {
+        const html = bundle._renderMarkdown('~~~\na\n' + BT3 + '\nb\n~~~');
+        expect(codeBlockTexts(html)).toEqual(['a\n' + BT3 + '\nb']);
+        expect(paragraphCount(html)).toBe(0);
+    });
+
+    it('keeps a backtick block open across a ~~~ line until the closing backtick fence', () => {
+        const html = bundle._renderMarkdown(BT3 + '\na\n~~~\nb\n' + BT3);
+        expect(codeBlockTexts(html)).toEqual(['a\n~~~\nb']);
+        expect(paragraphCount(html)).toBe(0);
+    });
+
+    it('treats a fence line with an info string inside an open block as code, not as the closing fence', () => {
+        const html = bundle._renderMarkdown(BT3 + '\na\n' + BT3 + 'js\nb\n' + BT3);
+        expect(codeBlockTexts(html), 'a closing fence carries no info string').toEqual(['a\n' + BT3 + 'js\nb']);
+        expect(paragraphCount(html)).toBe(0);
+    });
+
+    it('escapes the info string so a crafted language label cannot inject markup', () => {
+        const html = bundle._renderMarkdown(BT3 + '<img src=x onerror=alert(1)>\nx\n' + BT3);
+        expect(parse(html).querySelector('img'), 'no <img> element may be created').toBeNull();
+        expect(html).not.toContain('<img');
+        expect(html).toContain('&lt;img');
+        expect(codeBlockTexts(html)).toEqual(['x']);
+    });
+});
+
+// Fence rule: docs/spec/04-features.md (RESPONSE fragments). Replies routinely mention fences mid-sentence and show inline code or strikethrough inside a markdown code block, so those lines must keep their ordinary rendering.
+describe('censor-reply-restore.markdown fence rule anchors', () => {
+    const BT3 = String.fromCharCode(96, 96, 96);
+    const BT = String.fromCharCode(96);
+
+    it('keeps a line that mentions ~~~ or ``` mid-sentence as a paragraph instead of opening a code block', () => {
+        expect(bundle._renderMarkdown('Type ~~~ to open a fence\n\nafter'), 'tilde run after leading text')
+            .toBe('<p class="ds-markdown-paragraph"><span>Type ~~~ to open a fence</span></p>\n'
+                + '<p class="ds-markdown-paragraph"><span>after</span></p>\n');
+        expect(bundle._renderMarkdown('Close it with ' + BT3 + ' alone\n\nafter'), 'backtick run after leading text')
+            .toBe('<p class="ds-markdown-paragraph"><span>Close it with ' + BT3 + ' alone</span></p>\n'
+                + '<p class="ds-markdown-paragraph"><span>after</span></p>\n');
+    });
+
+    it('keeps a backtick block open across a line that starts and ends with inline-code backticks', () => {
+        const inner = BT + 'a' + BT + ' and ' + BT + 'b' + BT;
+        const html = bundle._renderMarkdown(BT3 + 'markdown\n' + inner + '\nmore\n' + BT3);
+        expect(html, 'a line with text between backticks is code, not the closing fence')
+            .toBe('<div class="md-code-block md-code-block-dark"><div class="md-code-block-header">'
+                + '<span class="md-code-lang">markdown</span></div><pre><span>' + inner + '\nmore</span></pre></div>\n');
+    });
+
+    it('keeps a ~~~ block open across a ~~strikethrough~~ line', () => {
+        const html = bundle._renderMarkdown('~~~markdown\n~~gone~~\nmore\n~~~');
+        expect(html, 'a line with text between tildes is code, not the closing fence')
+            .toBe('<div class="md-code-block md-code-block-dark"><div class="md-code-block-header">'
+                + '<span class="md-code-lang">markdown</span></div><pre><span>~~gone~~\nmore</span></pre></div>\n');
+    });
+});
+
+// Fence rule: docs/spec/04-features.md (RESPONSE fragments); a fence line whose label holds \r, U+2028 or U+2029 must still open a block, rationale in the opener regex comment of content/censor-reply-restore.markdown.js.
+describe('censor-reply-restore.markdown fence line with a line-terminator character in its label', () => {
+    const BT3 = String.fromCharCode(96, 96, 96);
+
+    function codeBlockHtml(lang, code) {
+        return '<div class="md-code-block md-code-block-dark"><div class="md-code-block-header">'
+            + '<span class="md-code-lang">' + lang + '</span></div><pre><span>' + code + '</span></pre></div>\n';
+    }
+
+    it('opens a code block for a backtick fence whose label contains U+2028', () => {
+        expect(bundle._renderMarkdown(BT3 + 'js\u2028x\ncode\n' + BT3), 'one code block, label js U+2028 x, pre text code')
+            .toBe(codeBlockHtml('js\u2028x', 'code'));
+    });
+
+    it('opens a code block for a tilde fence whose label contains a carriage return', () => {
+        expect(bundle._renderMarkdown('~~~a\rb\ncode\n~~~'), 'one code block, label a CR b, pre text code')
+            .toBe(codeBlockHtml('a\rb', 'code'));
+    });
+});

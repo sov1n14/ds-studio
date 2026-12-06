@@ -371,6 +371,8 @@ test.describe('censored reply restoration', { tag: '@offline' }, () => {
         await expectCensoredToolbar(item);
         const restored = item.locator('.restored-content');
         await expect(restored, 'the answer the regenerated reply streamed before moderation is restored as the reply text').toContainText(REGENERATED_ANSWER);
+        await expect(restored.locator('.md-code-block pre'), 'the ~~~ fence of the restored answer is rendered as a code block holding the answer').toContainText(REGENERATED_ANSWER);
+        await expect(restored, 'no literal ~~~ fence marker stays visible in the restored reply text').not.toContainText('~~~', { useInnerText: true });
         const badgeText = (await restored.locator('.restored-badge').innerText()).trim();
         expect(NORMAL_BADGES, 'the badge is the normal Content Restored badge').toContain(badgeText);
         await expect(item.getByText(REGENERATE_TEMPLATE_TEXT), 'the moderation text is no longer visible').toBeHidden();
