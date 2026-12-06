@@ -37,12 +37,31 @@ var SseParser = (function () {
         return frag && frag.type === 'TEMPLATE_RESPONSE';
     }
 
-    function pushFragments(state, frags) {
+    // 複製片段並濾除 TEMPLATE_RESPONSE（審查後的拒答範本不屬於回覆內容）
+    function copyReplyFragments(frags) {
+        var copies = [];
         for (var i = 0; i < frags.length; i++) {
             if (!isTemplateResponse(frags[i])) {
-                state.fragments.push(Object.assign({}, frags[i]));
+                copies.push(Object.assign({}, frags[i]));
             }
         }
+        return copies;
+    }
+
+    function pushFragments(state, frags) {
+        Array.prototype.push.apply(state.fragments, copyReplyFragments(frags));
+    }
+
+    // DeepSeek 以「至今完整片段陣列」新增片段，故採取代語意；濾除後若無片段（例如審查結尾僅含 TEMPLATE_RESPONSE），保留既有片段不清空
+    function replaceFragments(state, frags) {
+        var copies = copyReplyFragments(frags);
+        if (copies.length === 0) return;
+        state.fragments = copies;
+    }
+
+    // 僅整則回覆層級的 status 代表回覆結束；片段層級（fragments/-1/status）與 quasi_status 不算
+    function isReplyStatusPath(path) {
+        return path === 'response/status' || path === '/status';
     }
 
     /**
@@ -115,6 +134,10 @@ var SseParser = (function () {
         // SET (explicit o:"SET" or implicit — "p" present without "o")
         if (parsed.o === 'SET' || (!parsed.o && parsed.p)) {
             var spath = joinPath(parentP, parsed.p || '');
+            if (spath.endsWith('/fragments') && Array.isArray(parsed.v)) {
+                replaceFragments(state, parsed.v);
+                return;
+            }
             if (spath.endsWith('/elapsed_secs') && typeof parsed.v === 'number') {
                 state.thinkingElapsedSecs = parsed.v;
                 return;
@@ -124,7 +147,8 @@ var SseParser = (function () {
                     state.censored = true;
                 }
             }
-            if (parsed.v === 'FINISHED' || parsed.v === 'CONTENT_FILTER') {
+            var isReplyFinished = parsed.v === 'FINISHED' && isReplyStatusPath(spath);
+            if (isReplyFinished || parsed.v === 'CONTENT_FILTER') {
                 state.finished = true;
             }
             return;

@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { test, expect } from './fixtures.js';
 import { blockSendRequests } from './helpers/composer.js';
 import { DEEPSEEK_ORIGIN, openConversation, shortestConversation } from './helpers/conversations.js';
@@ -26,6 +27,11 @@ const THINK_HEAD = 'Thinking about the question';
 const THINK_TEXT = `${THINK_HEAD}, step by step.`;
 // 整數秒，顯示時不涉及四捨五入。
 const ELAPSED_SECS = 12;
+const ANSWER_HEAD = 'The **streamed**';
+const ANSWER_REPLY = `${ANSWER_HEAD} answer that moderation replaced after it finished.`;
+const ANSWER_PLAIN_TAIL = 'answer that moderation replaced after it finished.';
+// 一般還原標記（鍵 restoredBadge）在兩種介面語言的文字，取自擴充功能的字典；只還原思考時的標記（restoredBadgeThinkOnly）是另一段文字。
+const NORMAL_BADGES = ['../../utils/i18n.locales.en.js', '../../utils/i18n.locales.zhTW.js'].map((file) => createRequire(import.meta.url)(file).restoredBadge);
 const RECORD_CAP = 200;
 // 證明「沒有發生」的觀察窗長度；觀察窗本身就是斷言。
 const NEVER_WINDOW_MS = 3_000;
@@ -81,6 +87,28 @@ function censoredThinkBody() {
         moderationEnd(),
     ].join('');
 }
+
+/**
+ * 思考與回答都串流完畢後才被審查的串流。RESPONSE 片段照 2026-12-06 錄到的新格式（test/fixtures/sse/edit-message-search-censored.js）加入：不帶 `o`、送出到目前為止的完整片段陣列，由 `addFragments(fragments)` 產生該事件。
+ * 不直接回放那份錄製串流：離線通道重播的 2026-11-23 頁面程式解析它時拋出「expect batch op with v array」，回覆顯示 Failed to load this message，不會出現審查特徵（2026-12-07 實測）。
+ */
+function censoredAfterAnswerBody(addFragments) {
+    const fragments = [{ id: 2, type: 'THINK', content: THINK_TEXT, elapsed_secs: ELAPSED_SECS }, { id: 4, type: 'RESPONSE', content: ANSWER_HEAD }];
+    return [
+        streamStart({ thinking: true, fragments: [{ id: 2, type: 'THINK', content: THINK_HEAD }] }),
+        sseEvent({ p: 'response/fragments/-1/content', o: 'APPEND', v: THINK_TEXT.slice(THINK_HEAD.length) }),
+        sseEvent({ p: 'response/fragments/-1/elapsed_secs', o: 'SET', v: ELAPSED_SECS }),
+        addFragments(fragments),
+        sseEvent({ p: 'response/fragments/-1/content', o: 'APPEND', v: ANSWER_REPLY.slice(ANSWER_HEAD.length) }),
+        moderationEnd(),
+    ].join('');
+}
+
+/** 錄到的兩種「完整片段陣列」事件：頂層的 response/fragments，以及 response BATCH 內的 fragments。 */
+const FRAGMENT_ARRAY_FORMS = [
+    { form: 'a top-level response/fragments event', addFragments: (v) => sseEvent({ p: 'response/fragments', v }) },
+    { form: 'the fragments entry of a response BATCH', addFragments: (v) => sseEvent({ p: 'response', o: 'BATCH', v: [{ p: 'fragments', v }, { p: 'has_pending_fragment', v: false }] }) },
+];
 
 /** 一筆還原記錄，形狀依 docs/spec/04-features.md §20 Censor Reply Restore「Storage Records」。 */
 function record(session, messageId, content, restoredAt, promptKey) {
@@ -268,6 +296,29 @@ test.describe('censored reply restoration', { tag: '@offline' }, () => {
         const key = `${sessionId}::${REPLY_MESSAGE_ID}`;
         await expect.poll(async () => (await storedRecords(context))[key]?.thinking_elapsed_secs, { message: 'the record keeps the elapsed thinking seconds the stream sent' }).toBe(ELAPSED_SECS);
     });
+
+    for (const { form, addFragments } of FRAGMENT_ARRAY_FORMS) {
+        test(`a reply censored after its answer streamed, the answer added by ${form} without "o", restores the answer as reply text with the normal badge, outside the think block`, async ({ page, settings }) => {
+            await pinSettings(settings);
+            await sendWithStubbedStream(page, censoredAfterAnswerBody(addFragments));
+            const item = censoredItem(page);
+            await expectCensoredToolbar(item);
+
+            const restored = item.locator('.restored-content');
+            await expect(restored, 'the answer that streamed before moderation is restored as the reply text').toContainText(ANSWER_PLAIN_TAIL);
+            await expect(restored.locator('strong'), 'the answer Markdown is rendered (bold)').toHaveText('streamed');
+            await expect(restored, 'the restored reply text holds no thinking').not.toContainText(THINK_TEXT);
+            const badgeText = (await restored.locator('.restored-badge').innerText()).trim();
+            expect(NORMAL_BADGES, 'the badge is the normal Content Restored badge, not the censored-while-thinking one').toContain(badgeText);
+
+            const thinkText = item.getByText(THINK_TEXT);
+            await expect(thinkText, 'the thinking process is restored').toBeVisible();
+            await item.getByText(new RegExp(`(^|[^0-9])${ELAPSED_SECS}([^0-9]|$)`)).click();
+            await expect(thinkText, 'clicking the think header collapses the thinking process').toBeHidden();
+            await expect(item.getByText(ANSWER_PLAIN_TAIL), 'the answer stays visible while the think block is collapsed, so it is not inside it').toBeVisible();
+            await expect(item.getByText(TEMPLATE_TEXT), 'the moderation text is no longer visible').toBeHidden();
+        });
+    }
 
     test('a stored record restores the censored reply of a kept chat after page load, matched by chat id and preceding prompt', async ({ page, settings, deepseekReplay }) => {
         const kept = shortestConversation(deepseekReplay);

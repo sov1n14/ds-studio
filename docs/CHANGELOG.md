@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 | Version | Summary |
 |-|-|
+| [4.39.49](changelog/v4.md#43949---2026-12-07) | Fixes a reply censored after its answer streamed being restored as one thinking block with the answer merged in and the think-only badge: the SSE parser replaces fragments on a full-array event, keeps them when the array holds only `TEMPLATE_RESPONSE`, and ends the stream only on a reply-level `FINISHED` status |
 | [4.39.48](changelog/v4.md#43948---2026-12-06) | Fixes a temporary conversation being neither hidden from the sidebar nor deleted in a second tab opened from a bookmark with the toggle already on: the XHR hook loaded after the page sent its page-load `chat_session/create`; the hook now loads at `document_start` through its own manifest entry, and the content script asks it at init to replay the created session ids and the latest token it saw |
 | [4.39.47](changelog/v4.md#43947---2026-11-29) | Defines the code block banner selector once in `ds-selectors.js` for auto-copy and Markdown export without changing behavior |
 | [4.39.46](changelog/v4.md#43946---2026-11-25) | Makes the popup check a permission as held through the shared permission-kind lookup, counting only an exact `true`, so the popup no longer keeps its own held check beside the lookup |
