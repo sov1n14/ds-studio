@@ -15,6 +15,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
+import { installBackground, createScenarioClock } from '../helpers/temp-chat-scenario.js';
 import { bootDeepSeekPage, AUTH_TOKEN } from '../helpers/deepseek-page-harness.js';
 import { unloadHandOffs, unloadHandOff } from '../helpers/tab-unload-handoff.js';
 import '../../utils/deepseek-api.js';
@@ -32,20 +33,8 @@ let settingsStore;
 let fetchMock;
 let postMessageSpy;
 let page;
-let clockMs = 0;
-
-function installBackground() {
-    chrome.runtime.sendMessage = vi.fn(async (message) => {
-        if (message?.type === globalThis.DSS_SETTINGS_MSG.GET_SETTINGS) {
-            const values = {};
-            (message.keys || []).forEach((key) => {
-                if (key in settingsStore) values[key] = settingsStore[key];
-            });
-            return { ok: true, values };
-        }
-        return { ok: true };
-    });
-}
+const clock = createScenarioClock();
+const { at } = clock;
 
 /** Delete fetches for uuid, with the flags that decide whether they survive unload. */
 function deleteFetchesFor(uuid) {
@@ -61,11 +50,6 @@ function deleteRequestsFor(uuid) {
         .filter(([message]) => message?.type === T().DSS_FIBER_DELETE_MESSAGE_TYPE && message.sessionId === uuid)
         .map(() => ({ channel: 'fiber' }));
     return [...deleteFetchesFor(uuid).map((f) => ({ channel: 'fetch', ...f })), ...fiber];
-}
-
-async function at(ms) {
-    await vi.advanceTimersByTimeAsync(ms - clockMs);
-    clockMs = ms;
 }
 
 /** The user flips the in-page switch (content/temporary-chat-toggle.js dispatches this event). */
@@ -109,7 +93,7 @@ function dispatchNavigate(destinationUrl, navigationType, extra = {}) {
 
 async function beforeUnload() {
     window.dispatchEvent(new Event('beforeunload'));
-    await at(clockMs + 10);
+    await at(clock.nowMs + 10);
 }
 
 const CLOSE_TAB = 'closing the tab (beforeunload, no reload signal)';
@@ -140,19 +124,19 @@ const KEEPING_LEAVES = {
         Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
         document.dispatchEvent(new Event('visibilitychange'));
-        await at(clockMs + 3500);
+        await at(clock.nowMs + 3500);
     },
 };
 
 beforeEach(() => {
     vi.useFakeTimers();
-    clockMs = 0;
+    clock.reset();
     TemporaryChatDelete.detachListeners();
     window.removeEventListener('message', TemporaryChatDelete.handleSessionMessage);
     Object.assign(TemporaryChatDelete.state, globalThis.__DSS_TempChatDelete_tracking.createState());
     sessionStorage.clear();
     settingsStore = {};
-    installBackground();
+    installBackground(() => settingsStore);
     window.navigation = new EventTarget();
     fetchMock = vi.fn().mockResolvedValue({ ok: true });
     globalThis.fetch = fetchMock;

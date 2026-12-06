@@ -25,9 +25,7 @@
  */
 import vm from 'vm';
 import { loadClassicScript } from './load-classic-script.js';
-
-// @stryker-mutator/api INSTRUMENTER_CONSTANTS.NAMESPACE: the global the instrumented code and the vitest runner share; a vm context has its own globalThis, so it is forwarded while Stryker runs
-const STRYKER_NAMESPACE = '__stryker__';
+import { forwardStrykerNamespace } from './stryker-namespace.js';
 
 export const CREATE_URL = 'https://chat.deepseek.com/api/v0/chat_session/create';
 export const COMPLETION_URL = 'https://chat.deepseek.com/api/v0/chat/completion';
@@ -311,7 +309,7 @@ export function bootDeepSeekPage(isolatedWindow, options = {}) {
 
     // In Chrome window === globalThis in the MAIN world, so the global listener API is the window's.
     const sandbox = { window: pageWindow, history: pageHistory, XMLHttpRequest: FakeXHR, URL, console, addEventListener: addPageListener, removeEventListener: removePageListener, postMessage: pageWindow.postMessage };
-    if (globalThis[STRYKER_NAMESPACE]) sandbox[STRYKER_NAMESPACE] = globalThis[STRYKER_NAMESPACE];
+    forwardStrykerNamespace(sandbox);
     loadClassicScript('content/sse-parser.js', sandbox);
     if (!options.isXhrHookOnly) loadClassicScript('utils/temporary-chat-message-types.js', sandbox);
     loadClassicScript('content/censor-xhr-hook.js', sandbox);

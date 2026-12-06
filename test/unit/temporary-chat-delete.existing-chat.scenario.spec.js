@@ -34,6 +34,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
+import { installBackground, trackedUuids, createScenarioClock } from '../helpers/temp-chat-scenario.js';
 import { bootDeepSeekPage } from '../helpers/deepseek-page-harness.js';
 import { unloadHandOffs } from '../helpers/tab-unload-handoff.js';
 import '../../utils/deepseek-api.js';
@@ -54,28 +55,8 @@ let settingsStore;
 let fetchMock;
 let postMessageSpy;
 let page;
-let clockMs = 0;
-
-function installBackground() {
-    chrome.runtime.sendMessage = vi.fn(async (message) => {
-        if (message?.type === globalThis.DSS_SETTINGS_MSG.GET_SETTINGS) {
-            const values = {};
-            (message.keys || []).forEach((key) => {
-                if (key in settingsStore) values[key] = settingsStore[key];
-            });
-            return { ok: true, values };
-        }
-        return { ok: true };
-    });
-}
-
-/** Every uuid the content side asked background to track for deletion. */
-function trackedUuids() {
-    return chrome.runtime.sendMessage.mock.calls
-        .map(([message]) => message)
-        .filter((message) => message?.type === T().DSS_MSG_TRACK_FOR_DELETION)
-        .map((message) => message.uuid);
-}
+const clock = createScenarioClock();
+const { at } = clock;
 
 /** Every delete request issued for uuid, over either delete channel. */
 function deleteRequestsFor(uuid) {
@@ -89,12 +70,6 @@ function deleteRequestsFor(uuid) {
     return [...fetches, ...fiber];
 }
 
-/** Advance the fake clock to absolute time ms, relative to the scenario start. */
-async function at(ms) {
-    await vi.advanceTimersByTimeAsync(ms - clockMs);
-    clockMs = ms;
-}
-
 /** A DeepSeek client-side route change (history-list click or new-chat URL commit), through the real history hook. */
 function spaNavigate(path) {
     page.pushState(path);
@@ -103,15 +78,15 @@ function spaNavigate(path) {
 const LEAVES = {
     'closing the tab (beforeunload)': async () => {
         window.dispatchEvent(new Event('beforeunload'));
-        await at(clockMs + 10);
+        await at(clock.nowMs + 10);
     },
     'SPA navigation to the homepage': async () => {
         spaNavigate('/');
-        await at(clockMs + 3500); // past the fiber-delete fallback window
+        await at(clock.nowMs + 3500); // past the fiber-delete fallback window
     },
     'SPA navigation to another conversation': async () => {
         spaNavigate('/a/chat/s/' + Z);
-        await at(clockMs + 3500);
+        await at(clock.nowMs + 3500);
     },
 };
 
@@ -125,14 +100,14 @@ async function loadPage(path, isSwitchOn) {
 
 beforeEach(() => {
     vi.useFakeTimers();
-    clockMs = 0;
+    clock.reset();
     TemporaryChatDelete.detachListeners();
     // The import-time auto init() already registered the resident session observer; drop it so every case depends on the listener its own init() registers.
     window.removeEventListener('message', TemporaryChatDelete.handleSessionMessage);
     Object.assign(TemporaryChatDelete.state, globalThis.__DSS_TempChatDelete_tracking.createState());
     sessionStorage.clear();
     settingsStore = {};
-    installBackground();
+    installBackground(() => settingsStore);
     window.navigation = new EventTarget();
     fetchMock = vi.fn().mockResolvedValue({ ok: true });
     globalThis.fetch = fetchMock;

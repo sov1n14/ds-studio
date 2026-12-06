@@ -11,6 +11,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
+import { installBackground } from '../helpers/temp-chat-scenario.js';
 import { unloadHandOffs, unloadHandOff } from '../helpers/tab-unload-handoff.js';
 import '../../utils/deepseek-api.js';
 import RealDeleteApi from '../../content/temporary-chat-delete-api.js';
@@ -28,19 +29,6 @@ const UUID_KEY = () => T().DSS_TEMP_CHAT_UUID_KEY;
 let settingsStore;
 let fetchMock;
 let postMessageSpy;
-
-function installBackground() {
-    chrome.runtime.sendMessage = vi.fn(async (message) => {
-        if (message?.type === globalThis.DSS_SETTINGS_MSG.GET_SETTINGS) {
-            const values = {};
-            (message.keys || []).forEach((key) => {
-                if (key in settingsStore) values[key] = settingsStore[key];
-            });
-            return { ok: true, values };
-        }
-        return { ok: true };
-    });
-}
 
 /** 頁面發出的每個刪除請求（DeepSeek 刪除端點的 fetch 或 MAIN world 的 fiber 刪除），不分 uuid。 */
 function pageDeleteRequests() {
@@ -76,7 +64,7 @@ beforeEach(() => {
     Object.assign(TemporaryChatDelete.state, globalThis.__DSS_TempChatDelete_tracking.createState());
     sessionStorage.clear();
     settingsStore = { [T().DSS_TEMP_CHAT_STORAGE_KEY]: true };
-    installBackground();
+    installBackground(() => settingsStore);
     window.navigation = new EventTarget();
     fetchMock = vi.fn().mockResolvedValue({ ok: true });
     globalThis.fetch = fetchMock;
