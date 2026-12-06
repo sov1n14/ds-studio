@@ -30,11 +30,16 @@
                 const line = lines[i];
                 const trimmed = line.trim();
 
-                if (trimmed.startsWith('```')) {
-                    const lang = trimmed.slice(3).trim();
+                // 圍欄：三個以上反引號或波浪號開啟程式碼區塊，其後的文字為語言標籤
+                // 只比對圍欄字元本身，標籤以 slice 取得，避免 `.` 不匹配 CR、U+2028、U+2029 時整行無法開啟區塊
+                const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/);
+                if (fenceMatch) {
+                    const openingFence = fenceMatch[1];
+                    const lang = trimmed.slice(openingFence.length).trim();
                     const codeLines = [];
                     i++;
-                    while (i < lines.length && !lines[i].trim().startsWith('```')) {
+                    // Stryker disable next-line BlockStatement: 等價變異 — 清空迴圈主體會讓 i 永不前進，形成同步無窮迴圈，只能被判為 Timeout，無法以測試 Killed
+                    while (i < lines.length && !this._isClosingFence(lines[i].trim(), openingFence)) {
                         codeLines.push(lines[i]);
                         i++;
                     }
@@ -114,6 +119,12 @@
             return this._renderTokens(tokens);
         },
 
+        // 結束圍欄只能由與開啟圍欄相同的字元組成、長度不短於開啟圍欄，且不帶語言標籤
+        _isClosingFence(trimmedLine, openingFence) {
+            if (!/^(`+|~+)$/.test(trimmedLine)) return false;
+            return trimmedLine[0] === openingFence[0] && trimmedLine.length >= openingFence.length;
+        },
+
         _renderTokens(tokens) {
             let html = '';
             for (const t of tokens) {
@@ -147,7 +158,7 @@
                     case 'code':
                         html += '<div class="md-code-block md-code-block-dark">';
                         if (t.lang) {
-                            html += `<div class="md-code-block-header"><span class="md-code-lang">${t.lang}</span></div>`;
+                            html += `<div class="md-code-block-header"><span class="md-code-lang">${this._escapeHtml(t.lang)}</span></div>`;
                         }
                         html += `<pre><span>${this._escapeHtml(t.code)}</span></pre></div>\n`;
                         break;
