@@ -34,9 +34,9 @@ Your report must contain:
 
 ## Scope Rules
 
-- **E2E only on request.** Run the offline E2E lane (`npm run test:e2e:offline` from `test/`) only when the directive names it; the E2E rule lives in `CLAUDE.md` `## Testing Policy`.
-- **Scoped by default.** Run only the test files covering the scope you were given. Do not run the full suite unless the directive explicitly says so.
-- Before running anything, read the `code-testing-policy` skill and follow its execution-logging and artifact-cleanup requirements.
+- **E2E only when directed.** Run the offline E2E lane (`npm run test:e2e:offline` from `test/`) only when the directive names it; the E2E rule lives in `CLAUDE.md` `## Testing Policy`.
+- **Scoped by default.** Run only the test files covering the scope the directive gives; the full-suite rule lives in `CLAUDE.md` `## Testing Policy`.
+- Before running anything, read the `dev-policies:verification-testing-policy` skill and follow its execution-logging and artifact-cleanup requirements.
 
 ## Mutation Testing Execution
 
