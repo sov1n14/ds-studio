@@ -30,7 +30,7 @@
                 const line = lines[i];
                 const trimmed = line.trim();
 
-                // 圍欄：三個以上反引號或波浪號開啟程式碼區塊，其後的文字為語言標籤
+                // 圍欄規則見 docs/spec/04-features.md（RESPONSE fragments）與 _isClosingFence
                 // 只比對圍欄字元本身，標籤以 slice 取得，避免 `.` 不匹配 CR、U+2028、U+2029 時整行無法開啟區塊
                 const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/);
                 if (fenceMatch) {
@@ -119,7 +119,7 @@
             return this._renderTokens(tokens);
         },
 
-        // 結束圍欄只能由與開啟圍欄相同的字元組成、長度不短於開啟圍欄，且不帶語言標籤
+        // 圍欄規則（docs/spec/04-features.md，RESPONSE fragments）：行首（去除空白後）三個以上反引號或波浪號開啟區塊，其後為語言標籤；區塊只能由純粹以開啟字元組成、長度不短於開啟圍欄且不帶標籤的行結束
         _isClosingFence(trimmedLine, openingFence) {
             if (!/^(`+|~+)$/.test(trimmedLine)) return false;
             return trimmedLine[0] === openingFence[0] && trimmedLine.length >= openingFence.length;

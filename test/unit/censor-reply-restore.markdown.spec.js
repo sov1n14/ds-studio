@@ -277,10 +277,7 @@ describe('censor-reply-restore.markdown mutant killers', () => {
     });
 });
 
-// Fenced code blocks follow CommonMark: a fence is a run of at least three backticks or
-// three tildes, and a block closes only on a fence line of the same character that is at
-// least as long as the opener and carries no info string. DeepSeek itself renders ~~~
-// fences as md-code-block (sample to-do/samples/chat.html), so a restored reply must too.
+// Fence rule: docs/spec/04-features.md (RESPONSE fragments), which follows CommonMark. DeepSeek itself renders ~~~ fences as md-code-block (sample to-do/samples/chat.html), so a restored reply must too.
 describe('censor-reply-restore.markdown fenced code blocks (CommonMark fences)', () => {
     const BT3 = String.fromCharCode(96, 96, 96);
     const BT4 = String.fromCharCode(96, 96, 96, 96);
@@ -362,10 +359,7 @@ describe('censor-reply-restore.markdown fenced code blocks (CommonMark fences)',
     });
 });
 
-// The fence rule (docs/spec/04-features.md, RESPONSE fragments) applies only to a trimmed line
-// that STARTS with the fence run, and only a line made solely of the opener's character closes
-// a block. Replies routinely mention fences mid-sentence and show inline code or strikethrough
-// inside a markdown code block, so those lines must keep their ordinary rendering.
+// Fence rule: docs/spec/04-features.md (RESPONSE fragments). Replies routinely mention fences mid-sentence and show inline code or strikethrough inside a markdown code block, so those lines must keep their ordinary rendering.
 describe('censor-reply-restore.markdown fence rule anchors', () => {
     const BT3 = String.fromCharCode(96, 96, 96);
     const BT = String.fromCharCode(96);
@@ -395,10 +389,7 @@ describe('censor-reply-restore.markdown fence rule anchors', () => {
     });
 });
 
-// docs/spec/04-features.md: a trimmed line that starts with 3 or more backticks or tildes opens a
-// code block, and the rest of the line is its language label. The rest of the line can hold any
-// character, including the line terminators \r, U+2028 and U+2029 that a JavaScript `.` does not
-// match, so such a fence line must still open a block (the parent commit opened one for backticks).
+// Fence rule: docs/spec/04-features.md (RESPONSE fragments). The label can hold the line terminators \r, U+2028 and U+2029 that a JavaScript `.` does not match, so such a fence line must still open a block (the parent commit opened one for backticks).
 describe('censor-reply-restore.markdown fence line with a line-terminator character in its label', () => {
     const BT3 = String.fromCharCode(96, 96, 96);
 
