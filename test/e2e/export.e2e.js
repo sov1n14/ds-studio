@@ -6,7 +6,7 @@ import { DSSelectors } from './helpers/selectors.js';
 // Markdown export, triggered with the popup's EXPORT_MARKDOWN message and captured as a real download.
 // Spec: docs/spec/04-features.md section 3 (file name, "> **Thinking Process:**" blockquote, cite links).
 // The offline lane exports recorded conversations: the one with the most thinking replies (`withThinking`), the one with the most search replies (`withSearch`) and the purpose-recording one with the most replies holding a code block (`withCodeBlocks`); the expected thinking-section count and code blocks come from the recording itself.
-// Code blocks: docs/spec/04-features.md section 3 and docs/architecture/EXPORT.md (`md-code-block` → fenced code block with its language).
+// Code blocks: docs/spec/04-features.md section 3 (`md-code-block` → fenced code block with its language).
 
 test.setTimeout(180_000);
 

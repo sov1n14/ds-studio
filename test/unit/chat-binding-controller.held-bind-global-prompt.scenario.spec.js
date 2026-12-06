@@ -1,7 +1,7 @@
 /**
  * 情境（content script 接線）：建立聊天 X 的自動綁定 BIND 仍被持有、使用者已手動開啟未綁定聊天 Y 時，使用者從另一個分頁的 popup 切換裝置層級的全域提示開關；Y 上的送出要立刻依新開關決定是否帶全域提示，不得沿用新對話頁留下的舊值。
  *
- * 需求：docs/ARCHITECTURE.md「Global prompt toggle subordination」（沒有顯示中的群組時，由裝置層級 globalPromptEnabled 決定；該鍵變更時重算，使顯示與注入結果一致）與 docs/FEATURES.md「Global Prompt」（未選群組時開關回退到裝置層級狀態）。Y 未綁定且浮動選單顯示空白選項（前置條件），所以裝置層級開關決定 Y 的全域提示。
+ * 需求：docs/spec/01-prompt-system.md §5 Global Prompt「Effective value resolution」（沒有顯示中的群組時，由裝置層級 globalPromptEnabled 決定；該鍵變更時重算，使顯示與注入結果一致）與 docs/FEATURES.md「Global Prompt」（未選群組時開關回退到裝置層級狀態）。Y 未綁定且浮動選單顯示空白選項（前置條件），所以裝置層級開關決定 Y 的全域提示。
  *
  * 為何要切換開關：切換前新對話頁留下的狀態與 Y 應有的狀態一致，送出看不出差別；切換後兩者分歧，Y 的送出才能分辨是依新開關還是沿用舊值。兩個方向都測：只把旗標強制關掉的修正無法通過「開」的案例。
  *

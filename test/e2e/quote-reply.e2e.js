@@ -11,7 +11,7 @@ import { readListScroll, waitForListScrollToSettle, wheelOverList } from './help
 // The quote button appears 250 ms after the selection settles; 1.5 s is six times that.
 const NO_BUTTON_WINDOW_MS = 1_500;
 
-// 新增測試的預期值出處：附加與換行分隔 docs/spec/04-features.md:54-55 與 docs/FEATURES.md:283；單行格式 docs/FEATURES.md:283 與 docs/spec/04-features.md:54；自動隱藏條件 docs/FEATURES.md:285 與 docs/spec/04-features.md:58。
+// 新增測試的預期值出處：附加與換行分隔 docs/spec/04-features.md §16 Quote Reply「Injection Format」與 docs/FEATURES.md:283；單行格式 docs/FEATURES.md:283 與 docs/spec/04-features.md §16 Quote Reply「Injection Format」；自動隱藏條件 docs/FEATURES.md:285 與 docs/spec/04-features.md §16 Quote Reply「Dismiss Conditions」。
 
 /** 撰寫框中預先存在的草稿；只寫入撰寫框，從不送出。 */
 const DRAFT = 'E2E 既有草稿（不送出）';
@@ -78,7 +78,7 @@ test.describe('quote reply', { tag: '@offline' }, () => {
 });
 
 test.describe('quote reply: appending and single-line format', { tag: '@offline' }, () => {
-    // 撰寫框已有內容時，引用附加在原內容之後：原內容沒有結尾換行時補一個 `\n`，已有結尾換行時不再多補（docs/spec/04-features.md:55）。
+    // 撰寫框已有內容時，引用附加在原內容之後：原內容沒有結尾換行時補一個 `\n`，已有結尾換行時不再多補（docs/spec/04-features.md §16 Quote Reply「Injection Format」）。
     for (const { name, draft } of [
         { name: 'a draft without a trailing newline gets one newline before the quote', draft: DRAFT },
         { name: 'a draft already ending with a newline gets no extra one before the quote', draft: DRAFT + '\n' },
@@ -120,7 +120,7 @@ test.describe('quote reply: appending and single-line format', { tag: '@offline'
             await expect(quoteButton, 'selecting text within one line shows the quote button').toBeVisible();
 
             await quoteButton.click();
-            // 空撰寫框直接填入 `> 選取內容`，前後不加空行（docs/spec/04-features.md:54）。
+            // 空撰寫框直接填入 `> 選取內容`，前後不加空行（docs/spec/04-features.md §16 Quote Reply「Injection Format」）。
             await expect(input, 'the composer holds exactly "> " plus the selected text').toHaveValue('> ' + selected);
         } finally {
             await input.fill('');
@@ -186,7 +186,7 @@ test.describe('quote reply: auto-dismiss', { tag: '@offline' }, () => {
         const selected = await showQuoteButtonOverReply(page, settings, openRecorded);
         const viewport = page.viewportSize();
         const box = await readSelectionBox(page);
-        // 視窗高度縮到選取範圍上緣之上，整個選取範圍便落在新視窗之外（docs/spec/04-features.md:58 第 4 項）。
+        // 視窗高度縮到選取範圍上緣之上，整個選取範圍便落在新視窗之外（docs/spec/04-features.md §16 Quote Reply「Dismiss Conditions」第 4 項）。
         const height = Math.floor(box.top) - 40;
         expect(height, `the selection top is far enough from the viewport top to shrink the window (precondition): ${JSON.stringify(box)}`).toBeGreaterThanOrEqual(150);
 

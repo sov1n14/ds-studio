@@ -1,7 +1,7 @@
 /**
  * The status the prompt group editor window reports for a flush request (DSS_FLUSH_EDITOR_WINDOW), read by the caller through the real request side.
  *
- * Requirement (docs/architecture/POPUP.md "Flush requests", docs/ARCHITECTURE.md DSS_FLUSH_EDITOR_WINDOW): the editor whose target matches `slot` saves pending edits and replies `{ status }`; `flushPendingEdits` returns `clean` when nothing is pending, and `saved` when the pending save succeeds. Only `duplicate` stops the caller, so `clean` and `saved` are never asserted by the close and navigation scenarios, which treat every other status alike; this spec asserts the exact status string.
+ * Requirement (docs/spec/01-prompt-system.md §1 Prompt Group Management "Standalone Prompt Editor Window"): the editor whose target matches `slot` saves pending edits and replies `{ status }`; `flushPendingEdits` returns `clean` when nothing is pending, and `saved` when the pending save succeeds. Only `duplicate` stops the caller, so `clean` and `saved` are never asserted by the close and navigation scenarios, which treat every other status alike; this spec asserts the exact status string.
  *
  * Real modules: popup/editor/editor.js and its parts, utils/editor-flush-channel.js (requestEditorFlush and the page listener), StorageManager and the in-memory chrome.storage (test/helpers/editor-window-harness.js). Double: chrome.runtime.sendMessage, routed to the editor page's own onMessage listeners (test/helpers/editor-window-flush-doubles.js connectRuntimeBus).
  */

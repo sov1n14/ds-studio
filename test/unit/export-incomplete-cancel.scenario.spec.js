@@ -2,7 +2,7 @@
 /**
  * 情境：使用者在匯出途中按下進度 toast 的取消鈕，匯出以「已取消」的不完整狀態結束。
  *
- * 需求（docs/spec/04-features.md 第 3 節第 9 點、docs/architecture/EXPORT.md「Incomplete-export reporting」與「Cleanup」）：任何提前停止（stalled、cancelled、scroll_interrupted）都照樣下載已擷取的內容，檔尾附上 `> ⚠️ Export may be incomplete (<N> messages captured): <clause>.`，並在頁面上顯示警示 toast（showHarvestToastIncomplete，樣式 .dss-harvest-toast--incomplete）。取消時的 clause 為 `the export was cancelled`。
+ * 需求（docs/spec/04-features.md 第 3 節第 9 點）：任何提前停止（stalled、cancelled、scroll_interrupted）都照樣下載已擷取的內容，檔尾附上 `> ⚠️ Export may be incomplete (<N> messages captured): <clause>.`，並在頁面上顯示警示 toast（showHarvestToastIncomplete，樣式 .dss-harvest-toast--incomplete）。取消時的 clause 為 `the export was cancelled`。
  *
  * 為何以 vm 共用全域載入：manifest content_scripts 以 classic script 在同一個 isolated world 執行，彼此只透過全域交換函式；vitest 的 import 讓每個檔案各自成為模組範圍，既有規格又以 vi.stubGlobal 補上瀏覽器中並不存在的全域，因此看不到全域缺漏。本檔沿用 service-worker.*-wiring.spec.js 的作法：每個測試建立一個新的 vm context 充當 isolated world 的全域，依 manifest content_scripts 的順序，以 classic script 執行匯出路徑用到的真實檔案，頂層宣告共用的方式與 Chrome 相同。
  *

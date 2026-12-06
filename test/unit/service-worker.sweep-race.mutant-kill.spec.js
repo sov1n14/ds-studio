@@ -1,7 +1,7 @@
 /**
  * background/service-worker.js and background/pending-store.js - queue changes that arrive while a queue job holds the in-flight guard, and the queue membership query the sweep runs before each delete request.
  *
- * Requirements (docs/spec/04-features.md "Single In-Flight Sweep"; docs/ARCHITECTURE.md Layer 2):
+ * Requirements (docs/spec/04-features.md "Single In-Flight Sweep"; docs/spec/04-features.md §21 Temporary Conversation "Layer 2"):
  *   A. A sync change that adds a queue entry while a job is in flight makes the job re-arm the dss-delete-retry alarm from the stored queue and run another closing round, so the added chat appears in the last broadcast; this holds also when the queue already held other entries.
  *   B. The job runs another closing round only while a nested job joined or a queue addition arrived; a sync change that only updates existing entries (another device renewing a lease) adds no round, and the one closing broadcast matches the stored queue.
  *   C. A failure to re-arm the alarm for an in-flight addition is reported at the boundary with console.error under the [DSS] prefix, with the error (chrome-extension-coding-guidelines "Error reporting"), and the guard still clears, so a later sync change starts a sweep.

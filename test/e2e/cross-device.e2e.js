@@ -5,7 +5,7 @@ import { readBothAreas, setLocal, setSync } from './helpers/settings.js';
 import { AUTH_TOKEN_KEY, DEVICE_ID_KEY, expectNoFurtherDeletes, LAST_SEEN_PREFIX, pinTempChatSettings, QUEUE_KEY, queueEntry, sendFirstMessageFromHome, withDeleteGuard } from './helpers/temp-chat-delete.js';
 
 // 臨時對話的跨裝置保護（docs/FEATURES.md 的 Cross-Device Protection）：擁有者裝置 id、租約逾時（本機建立 10 分鐘、其他裝置或無擁有者 24 小時、明確釋放立即過期）與分頁保護。
-// 清除流程的觸發：測試把項目寫進 chrome.storage.sync 的待刪佇列，這次 sync 變更本身就啟動清除流程，與另一台裝置寫入佇列時走同一條產品路徑（docs/ARCHITECTURE.md 的 Layer 2 remediation）；測試不呼叫任何內部函式。
+// 清除流程的觸發：測試把項目寫進 chrome.storage.sync 的待刪佇列，這次 sync 變更本身就啟動清除流程，與另一台裝置寫入佇列時走同一條產品路徑（docs/spec/04-features.md §21 Temporary Conversation 的 Sync-Change Safeguard）；測試不呼叫任何內部函式。
 // 斷言只看可觀察的結果：攔截到的刪除請求，以及佇列與 chrome.storage.local 的內容。
 // 每一個放進佇列的 uuid 都是測試自行產生、不存在於 DeepSeek 的 id，並登記為刪除攔截所擁有（helpers/temp-chat-delete.js）；佇列、裝置 id、權杖與租約觀察鍵在測試後還原，權杖值從不讀出或印出。
 

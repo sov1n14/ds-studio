@@ -1,7 +1,7 @@
 /**
  * background/permission-intent-routes.js - targeted tests for behaviors the existing permission-intent specs leave unpinned.
  *
- * Requirements (docs/ARCHITECTURE.md "Permission Intent Route"):
+ * Requirements (docs/spec/04-features.md §26 Auto Copy Reply and Code Blocks "Permission Intent"):
  *   A. install() throws a named load-order error when StorageManager.PERMISSION_INTENTS, StorageManager.PERMISSION_INTENT_PERMISSIONS, StorageManager.buildHasPermissionOfKind, DSSClipboardPermission or DSSNotificationPermission is absent, so a service worker that forgot an importScripts entry fails with a message naming the file to load first, never with a bare TypeError or ReferenceError. With all five present, install() registers one chrome.permissions.onAdded listener.
  *   B. For every pending intent (autoCopyReply, autoCopyCode, replyNotification) whose permissions are all held when chrome.permissions.onAdded fires, the service worker saves the setting true through StorageManager and clears the intent; this holds for the listener of a worker that called install() at any time, not only for one installed before the suite started.
  *

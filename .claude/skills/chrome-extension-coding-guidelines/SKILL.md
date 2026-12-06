@@ -112,7 +112,7 @@ The documentation language rule and its README exception live in the project `CL
 |-|-|-|
 | `README.md` | English | Project front page on GitHub |
 | `docs/README.md` | 繁體中文 | Chinese version of the front page |
-| `docs/` (every other file) | English | Spec, architecture, features, and changelog; `docs/CHANGELOG.md` links into `docs/changelog/v<major>.md` |
+| `docs/` (every other file) | English | Spec, features, and changelog; `docs/CHANGELOG.md` links into `docs/changelog/v<major>.md` |
 
 Plans, task breakdowns, and directives to subagents MUST be written in English. UI copy is localized through `_locales/` and `utils/i18n.js`, never hardcoded in a view file.
 

@@ -1,7 +1,7 @@
 /**
  * Persisted storage key names and the dsPresetOrderMeta default, observed through the public StorageManager API on a StorageManager whose keys bundle (utils/storage-manager.keys.js) is evaluated INSIDE each test.
  *
- * Requirement (docs/spec/05-data-storage.md storage table, mirrored in docs/architecture/STORAGE.md): existing user data lives in chrome.storage under fixed key names: `promptPresets` (v1.6.x legacy array, migrated by initialize()), `dsOversizedKeys`, `dsPresetOrderMeta` (default `{ order: [], orderUpdatedAt: 0 }`), `dsPresetTombstones`, `restored_messages`, and `dsPermissionIntent_<name>` for the intent names `autoCopyReply`, `autoCopyCode`, `replyNotification`. Data written through the API must land under that exact name, and data already stored under that name must be read back, or an upgrade silently loses the stored user data.
+ * Requirement (docs/spec/05-data-storage.md storage table): existing user data lives in chrome.storage under fixed key names: `promptPresets` (v1.6.x legacy array, migrated by initialize()), `dsOversizedKeys`, `dsPresetOrderMeta` (default `{ order: [], orderUpdatedAt: 0 }`), `dsPresetTombstones`, `restored_messages`, and `dsPermissionIntent_<name>` for the intent names `autoCopyReply`, `autoCopyCode`, `replyNotification`. Data written through the API must land under that exact name, and data already stored under that name must be read back, or an upgrade silently loses the stored user data.
  *
  * Why the fresh load: the setup file preloads storage-manager.keys.js once, so its KEYS / DEFAULTS / PERMISSION_INTENTS literals execute before any test runs. test/stryker.config.json sets "ignoreStatic": true, under which Stryker runs a mutant of a load-time literal only against tests that evaluate the file inside the test. vi.resetModules() + a dynamic import re-evaluates the literals within the test body (same pattern as storage-manager.keys.defaults-runtime.spec.js).
  *
@@ -137,7 +137,7 @@ describe('restored_messages', () => {
     });
 });
 
-// Expected names come from docs/architecture/STORAGE.md ("Keys that never go to sync"), which lists them in the frozen StorageManager.SYNC_EXCLUDED_KEYS; they are not read from the implementation.
+// Expected names come from docs/spec/05-data-storage.md §14 Cloud Sync and Conflict Handling ("Local-Only Keys") and .claude/skills/testing-pitfalls/references/documented-behavior-needs-trigger-input.md (Solution, documented local-only key), which lists them in the frozen StorageManager.SYNC_EXCLUDED_KEYS; they are not read from the implementation.
 describe('SYNC_EXCLUDED_KEYS: local-only keys never go to sync', () => {
     const DOCUMENTED_LOCAL_ONLY = ['dsLocalAuth', 'dsOversizedKeys', 'restored_messages'];
 

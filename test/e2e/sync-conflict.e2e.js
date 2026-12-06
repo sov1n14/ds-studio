@@ -14,7 +14,7 @@ const RESTORE_ATTEMPTS = 5;
 const RESTORE_SETTLE_MS = 500;
 // 本機各裝置開關的值；雲端放相反值，證明合併時它們不被雲端覆寫（docs/FEATURES.md:349）。
 const DEVICE_LOCAL = { isEnabled: true, globalPromptEnabled: false, isReplyNotificationEnabled: false };
-// 一個提示詞組超過 chrome.storage.sync 單項 8 KB 上限（docs/architecture/STORAGE.md:122），但遠低於整個 sync 區的容量。
+// 一個提示詞組超過 chrome.storage.sync 單項 8 KB 上限（docs/spec/05-data-storage.md「Storage Structure」），但遠低於整個 sync 區的容量。
 const OVERSIZED_CONTENT_CHARS = 9_000;
 
 function pause(ms) {
@@ -60,7 +60,7 @@ async function localized(popup, english) {
     return text;
 }
 
-/** 文件格式的提示詞組 { id, name, content, createdAt, updatedAt, globalPromptEnabled }（docs/architecture/STORAGE.md:51）。 */
+/** 文件格式的提示詞組 { id, name, content, createdAt, updatedAt, globalPromptEnabled }（docs/spec/05-data-storage.md「Storage Structure」）。 */
 function makeGroup(id, name, createdAt, updatedAt) {
     return { id, name, content: `${name} content`, createdAt, updatedAt, globalPromptEnabled: true };
 }
@@ -224,7 +224,7 @@ test.describe('cloud sync conflict: title bar sync status', { tag: '@offline' },
         await setLocal(context, { ...presetEntries([big]), dsPresetIndex: index, dsPresetOrderMeta: { order: index, orderUpdatedAt: stamp } });
 
         const popup = await openPopup(context, extensionId);
-        expect(await syncStatusOf(popup), 'Too Large — Local Only in the red unsynced style (docs/FEATURES.md:350, docs/architecture/STORAGE.md:122)').toEqual({ text: await localized(popup, 'Too Large — Local Only'), hue: 'red' });
+        expect(await syncStatusOf(popup), 'Too Large — Local Only in the red unsynced style (docs/FEATURES.md:350, docs/spec/02-popup-ui.md §7 Extension Popup Menu)').toEqual({ text: await localized(popup, 'Too Large — Local Only'), hue: 'red' });
         const key = `dsPreset_${big.id}`;
         const stored = await readBothAreas(context, [key]);
         expect({ localChars: stored.local[key]?.content.length, isInSync: key in stored.sync }, 'the group is kept locally and cloud sync is skipped (docs/FEATURES.md:350)').toEqual({ localChars: OVERSIZED_CONTENT_CHARS, isInSync: false });

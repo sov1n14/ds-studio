@@ -3,7 +3,7 @@
  *
  * 需求：initialize() 不得把舊陣列裡缺少的群組視為刪除；目前佈局的群組順序、其 dsPreset_<id> 鍵與綁定該群組的聊天都要保留，不得為它們寫入 dsPresetTombstones（否則刪除會同步擴散到其他裝置）；舊的 promptPresets 鍵在 sync 與 local 都要清掉；舊陣列裡 updatedAt 較舊的同 id 內容不得覆蓋目前內容；只在舊陣列出現的群組接在目前順序之後寫入兩個區域，但留有刪除紀錄（dsPresetTombstones）的群組不得復活，該刪除紀錄也要保留。
  *
- * 真實的 service worker 與 client StorageManager 由 test/helpers/chat-map-writer-harness.js 載入；只替換 chrome.storage 與 chrome.runtime 訊息這兩個信任邊界，模組之間不做任何 mock。斷言只讀持久化的 storage 狀態與公開的 getSettings()；鍵名取自 docs/architecture/STORAGE.md，不讀實作的 KEYS。
+ * 真實的 service worker 與 client StorageManager 由 test/helpers/chat-map-writer-harness.js 載入；只替換 chrome.storage 與 chrome.runtime 訊息這兩個信任邊界，模組之間不做任何 mock。斷言只讀持久化的 storage 狀態與公開的 getSettings()；鍵名取自 docs/spec/05-data-storage.md「Storage Structure」，不讀實作的 KEYS。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createChatMapWriterHarness, restoreChromeBoundaries } from '../helpers/chat-map-writer-harness.js';

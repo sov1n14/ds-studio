@@ -4,7 +4,7 @@ import { closeExtensionPages, openEditorWith, openPopup, openPopupGroupList, pic
 import { differingKeys, readBothAreas, restoreFullSnapshot } from './helpers/settings.js';
 
 // Legacy Data Migration (docs/FEATURES.md:373-375): an upgrade from an older version keeps the existing prompt content, with no manual action.
-// The legacy shape still migrated is the v1.6.x single `promptPresets` array (docs/architecture/STORAGE.md:88 and :275, utils/storage-manager.keys.js PROMPT_PRESETS); `StorageManager.initialize()` runs it when the popup opens (docs/architecture/STORAGE.md:282).
+// The legacy shape still migrated is the v1.6.x single `promptPresets` array (docs/spec/05-data-storage.md "Storage Structure" and §8 Data Migration, utils/storage-manager.keys.js PROMPT_PRESETS); `StorageManager.initialize()` runs it when the popup opens (docs/spec/05-data-storage.md §8 Data Migration).
 // Each test empties both storage areas and seeds only what an older version stored, so no key a newer version writes exists before the popup opens (the first-run trigger).
 // Popup only: no DeepSeek page is opened. Every test runs inside a full snapshot of both areas, restored key for key afterwards, even when the test fails.
 

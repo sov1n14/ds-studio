@@ -19,7 +19,7 @@ import { DEVICE_ID_KEY, ENABLED_KEY, expectNoFurtherDeletes, hasOpenUuidKey, pin
 const ROW_LABEL = '臨時對話';
 const TRACKED_UUID_SESSION_KEY = 'dss-temporary-chat-uuid';
 
-// docs/spec/04-features.md:125 的開關顏色：文字關閉 #f9fafb、開啟 #679efe；開啟時軌道 #4d6bfe。
+// docs/spec/04-features.md §21 Temporary Conversation「Toggle UI」的開關顏色：文字關閉 #f9fafb、開啟 #679efe；開啟時軌道 #4d6bfe。
 const LABEL_OFF_COLOR = 'rgb(249, 250, 251)';
 const LABEL_ON_COLOR = 'rgb(103, 158, 254)';
 const TRACK_ON_COLOR = 'rgb(77, 107, 254)';
@@ -84,12 +84,12 @@ test.describe('temporary conversation', { tag: '@offline' }, () => {
         await openHome(page);
         const label = row(page).getByText(ROW_LABEL, { exact: true });
 
-        // docs/spec/04-features.md:125：關閉時文字為 #f9fafb。
+        // docs/spec/04-features.md §21 Temporary Conversation「Toggle UI」：關閉時文字為 #f9fafb。
         await expect(rowSwitch(page), 'the switch is off while the stored state is off').not.toBeChecked();
         await expect(label, 'the off label uses the documented off color').toHaveCSS('color', LABEL_OFF_COLOR);
 
         await clickSwitch(page);
-        // docs/spec/04-features.md:125：開啟時文字 #679efe、軌道 #4d6bfe；docs/FEATURES.md:107：狀態存於 chrome.storage.local 的 dss-temporary-chat-enabled。
+        // docs/spec/04-features.md §21 Temporary Conversation「Toggle UI」：開啟時文字 #679efe、軌道 #4d6bfe；docs/FEATURES.md:107：狀態存於 chrome.storage.local 的 dss-temporary-chat-enabled。
         await expect(rowSwitch(page), 'clicking the switch turns it on').toBeChecked();
         await expect(label, 'the on label uses the documented on color').toHaveCSS('color', LABEL_ON_COLOR);
         await expect(row(page).locator('label > span'), 'the on track uses the documented on color').toHaveCSS('background-color', TRACK_ON_COLOR);
@@ -126,16 +126,16 @@ test.describe('temporary conversation', { tag: '@offline' }, () => {
 
         // docs/FEATURES.md:108：目前追蹤的臨時對話存於分頁 sessionStorage 的 dss-temporary-chat-uuid。
         await expect.poll(() => trackedUuid(page), { message: 'the new conversation is tracked as temporary in this tab' }).toBe(id);
-        // docs/spec/04-features.md:114、:147、:156：標記時登記到 sync 的待刪佇列，項目帶租約時間戳與本裝置 id。
+        // docs/spec/04-features.md §21 Temporary Conversation「Shared Contract」的 DSS_MSG_TRACK_FOR_DELETION、「Cross-Device Single Source of Truth」與「Queue Item Structure」：標記時登記到 sync 的待刪佇列，項目帶租約時間戳與本裝置 id。
         await expect.poll(() => queueEntry(context, id).then((entry) => entry?.chatUuid ?? null), { message: 'the new conversation is queued for deletion in dss-pending-deletes-sync' }).toBe(id);
         const entry = await queueEntry(context, id);
         const readAt = Date.now();
         const { local } = await readBothAreas(context, [DEVICE_ID_KEY]);
-        // docs/spec/04-features.md:156：lastActiveAt 是 epoch 毫秒的租約時間戳；標記與心跳續租都發生在這次送出之後、讀取佇列之前（同一台機器的時鐘）。
+        // docs/spec/04-features.md §21 Temporary Conversation「Queue Item Structure」：lastActiveAt 是 epoch 毫秒的租約時間戳；標記與心跳續租都發生在這次送出之後、讀取佇列之前（同一台機器的時鐘）。
         expect(entry.lastActiveAt, `the lease timestamp is epoch milliseconds no earlier than the send (send started at ${sendStartedAt})`).toBeGreaterThanOrEqual(sendStartedAt);
         expect(entry.lastActiveAt, `the lease timestamp is epoch milliseconds no later than reading the queue (read at ${readAt})`).toBeLessThanOrEqual(readAt);
         expect(entry.ownerDeviceId, 'the queued entry is owned by this device (dss-device-id)').toBe(local[DEVICE_ID_KEY]);
-        // docs/spec/04-features.md:114、:149：同時加入本機開啟中對話集合（dss-open-temp-uuid:<uuid>）。
+        // docs/spec/04-features.md §21 Temporary Conversation「Shared Contract」的 DSS_MSG_TRACK_FOR_DELETION 與「Open Conversation Guard Storage Layout (v4.15.1)」：同時加入本機開啟中對話集合（dss-open-temp-uuid:<uuid>）。
         await expect.poll(() => hasOpenUuidKey(context, id), { message: 'the new conversation is in the local open set' }).toBe(true);
 
         expect(deleteGuard.ownedDeleteIds(), 'staying in the conversation deletes nothing').toEqual([]);
@@ -147,13 +147,13 @@ test.describe('temporary conversation', { tag: '@offline' }, () => {
         const id = await sendFirstMessageFromHome(page, deleteGuard);
         await expect.poll(() => trackedUuid(page), { message: 'the new conversation is tracked before leaving (precondition)' }).toBe(id);
 
-        // docs/FEATURES.md:110：返回首頁（上一頁）會觸發刪除；docs/spec/04-features.md:99：刪除請求的本文為 { chat_session_id: <uuid> }。
+        // docs/FEATURES.md:110：返回首頁（上一頁）會觸發刪除；docs/spec/04-features.md §21 Temporary Conversation「Purpose」：刪除請求的本文為 { chat_session_id: <uuid> }。
         await page.goBack();
         await expect(page, 'back on the home page (precondition)').toHaveURL(`${DEEPSEEK_ORIGIN}/`);
         await expect.poll(() => deleteGuard.ownedDeleteIds(), { message: 'leaving sends one delete request for the temporary conversation' }).toEqual([id]);
         await expectNoFurtherDeletes(page, deleteGuard, 'no second delete request follows');
 
-        // docs/spec/04-features.md:136、:145、:153：刪除成功後清除追蹤並從待刪佇列與開啟中集合移除。
+        // docs/spec/04-features.md §21 Temporary Conversation「Delete on Leave」、「Layer 1 (Real-Time Path, Content Script)」、「Shared Contract」的 DSS_MSG_REMOVE_OPEN_UUID 與「Open Conversation Guard Storage Layout (v4.15.1)」：刪除成功後清除追蹤並從待刪佇列與開啟中集合移除。
         await expect.poll(() => trackedUuid(page), { message: 'the deleted conversation is no longer tracked in this tab' }).toBe(null);
         await expect.poll(() => queueEntry(context, id), { message: 'the deleted conversation is removed from dss-pending-deletes-sync' }).toBe(null);
         await expect.poll(() => hasOpenUuidKey(context, id), { message: 'the deleted conversation is removed from the local open set' }).toBe(false);

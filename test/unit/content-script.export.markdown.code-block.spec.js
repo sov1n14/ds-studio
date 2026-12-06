@@ -15,7 +15,7 @@ import '../../content/censor-reply-restore.markdown.js';
 //     svg._9bc997d._33882ae、svg._9bc997d._28d7e84
 // 區塊的父層為 div.ds-markdown.ds-assistant-message-main-content，前後各為一個 p。
 // 擴充功能自己的復原回覆（censor-reply-restore）渲染的程式碼區塊沒有 banner：div.md-code-block.md-code-block-dark，有語言時另含 div.md-code-block-header > span.md-code-lang，其後為 pre > span（整段程式碼）；夾具直接由實際的復原渲染器產生。
-// 規格：docs/spec/04-features.md 第 3 節與 docs/architecture/EXPORT.md（md-code-block → 帶語言的圍欄程式碼區塊）。
+// 規格：docs/spec/04-features.md 第 3 節（md-code-block → 帶語言的圍欄程式碼區塊）。
 // 在 jsdom 下執行（DOM 結構相關的斷言，見 testing-pitfalls DOM Fixture Completeness）；jsdom 沒有 innerText，以 textContent 代替。
 
 const { parseHtmlToMarkdown } = globalThis.__DS_ContentExport_markdown;
@@ -210,7 +210,7 @@ describe('export markdown: DeepSeek md-code-block', () => {
         expect(blocks, 'one fenced block whose info string is the restored language and whose body is the code exactly').toEqual([{ info: 'python', body: PY_CODE }]);
     });
 
-    // 防護測試：復原區塊的語言為 text 時，與 banner 標籤 text 相同，匯出空的 info string（docs/architecture/EXPORT.md 的 text 佔位規則）；現行程式碼已通過，防止讀取復原區塊語言時把 text 原樣寫進圍欄。
+    // 防護測試：復原區塊的語言為 text 時，與 banner 標籤 text 相同，匯出空的 info string（text 佔位規則）；現行程式碼已通過，防止讀取復原區塊語言時把 text 原樣寫進圍欄。
     it('guard: exports a restored-reply code block whose language is text as a fence with an empty info string', () => {
         const html = restoredReplyHtml(['```text', PLAIN_CODE, '```'].join('\n'));
         const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -219,7 +219,7 @@ describe('export markdown: DeepSeek md-code-block', () => {
         expect(splitFences(toMarkdown(html)).blocks, 'one fenced block with an empty info string and the code exactly').toEqual([{ info: '', body: PLAIN_CODE }]);
     });
 
-    // 以下三則測試涵蓋 docs/architecture/EXPORT.md 記載的 banner 標籤規則（按鈕外第一個文字非空的 span，去除前後空白），作為 DeepSeek 版面變動時的防禦行為；夾具由實際 banner 夾具最小改動而來，並非在 DeepSeek 上觀察到的結構。
+    // 以下三則測試涵蓋 banner 標籤規則（按鈕外第一個文字非空的 span，去除前後空白），作為 DeepSeek 版面變動時的防禦行為；夾具由實際 banner 夾具最小改動而來，並非在 DeepSeek 上觀察到的結構。
     it('exports a banner without a language label as an empty info string, without the button labels', () => {
         const markdown = toMarkdown(replyHtml([codeBlockHtml('', PY_LINES, '')]));
 

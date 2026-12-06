@@ -27,7 +27,7 @@ export const PROBE_PROMPT = 'e2e temporary chat probe (answered by the in-browse
 const NEVER_WINDOW_MS = 3_000;
 
 /**
- * 刪除請求本文中的對話 id。擴充功能自己的 API 刪除帶 `{ chat_session_id }`（docs/spec/04-features.md:99）；經由 DeepSeek 自身刪除函式（Fiber 刪除）發出的請求帶 `{ chat_session_ids: [...] }`（2026-11-12 實測）。
+ * 刪除請求本文中的對話 id。擴充功能自己的 API 刪除帶 `{ chat_session_id }`（docs/spec/04-features.md §21 Temporary Conversation「Purpose」）；經由 DeepSeek 自身刪除函式（Fiber 刪除）發出的請求帶 `{ chat_session_ids: [...] }`（2026-11-12 實測）。
  * 無法解析時回傳空陣列，視同不屬於本次測試。
  */
 function deleteRequestIds(request) {

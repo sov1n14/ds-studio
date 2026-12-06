@@ -16,5 +16,4 @@ DS studio is a Chrome extension designed to optimize the user experience of `cha
 
 ## Related Documents
 
-- Technical Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Changelog: [CHANGELOG.md](CHANGELOG.md)

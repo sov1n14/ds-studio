@@ -1,7 +1,7 @@
 /**
  * Guards around the 4.39.12 flush-before-navigate step of utils/window-control.js openSingletonWindow: unusual shapes of the stored window, keys that are not editor slots, missing editor constants, and a missing flush channel.
  *
- * Contract sources: docs/architecture/POPUP.md "Focus / navigate / recreate" and "Flush requests (v4.39.12)", docs/spec/01-prompt-system.md "Standalone Prompt Editor Window".
+ * Contract source: docs/spec/01-prompt-system.md "Standalone Prompt Editor Window".
  * - A stored id whose window is gone (chrome.windows.get rejects) falls through to chrome.windows.create and the new id is stored; the gone window is not focused.
  * - The existing tab is navigated (chrome.tabs.update) only when there is a tab to navigate and its url differs; otherwise the window is only focused.
  * - The flush request is sent only when a swap is needed and the storage key belongs to an editor window (DSS_EDITOR_WINDOW.STORAGE_KEYS); no request when the url is unchanged.

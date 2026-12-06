@@ -2,7 +2,7 @@
  * 情境：從未合併過的裝置（本機沒有 syncInitialized），其本機獨有提示詞組 e 的聊天綁定，在使用者按下「Merge Sync」完成首次合併前後都不得被修剪。
  *
  * 需求（主導裁決）：從未合併過的裝置在首次合併前，任何讀取路徑都不得以雲端狀態改動本機；e 在 Merge Sync 後保留（docs/FEATURES.md「Cloud Sync Conflict Handling」第 2 點："New IDs are appended. This prevents data loss"），指向 e 的綁定也必須保留。
- * 對照（docs/architecture/STORAGE.md `DSS_CHAT_MAP_PRUNE_ORPHANS`）：指向兩側都不存在之提示詞組的綁定會被修剪，證明修剪確實執行過，e 的保留不是因為修剪從未發生。
+ * 對照（docs/spec/05-data-storage.md「Chat-Map Messages (`DSS_CHAT_MAP_MSG`)」`DSS_CHAT_MAP_PRUNE_ORPHANS`）：指向兩側都不存在之提示詞組的綁定會被修剪，證明修剪確實執行過，e 的保留不是因為修剪從未發生。
  *
  * 狀態沿用 storage-manager.first-sync-local-only-group.scenario.spec.js：雲端與本機都有 a–c；d 只在雲端；e 只在本機；雲端排序較新。
  * 聊天綁定：CHAT_E 綁 e、CHAT_A 綁 a、CHAT_GONE 綁從未存在的 z；兩區佈局相同，如同寫入者留下的狀態。

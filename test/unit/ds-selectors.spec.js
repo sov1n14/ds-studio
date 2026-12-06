@@ -46,7 +46,7 @@ describe('DSSelectors — export shape', () => {
     it('exports exactly 97 keys (guards accidental export removal)', () => {
         expect(Object.keys(S)).toHaveLength(97);
     });
-    it('does not export the rejected websearch hash classes (ARCHITECTURE.md rejected signals)', () => {
+    it('does not export the rejected websearch hash classes (docs/spec/03-ui-adjustments.md §22 Web Search)', () => {
         expect(S).not.toHaveProperty('WEBSEARCH_TOGGLE_CLASS');
         expect(S).not.toHaveProperty('WEBSEARCH_LABEL_CLASS');
     });

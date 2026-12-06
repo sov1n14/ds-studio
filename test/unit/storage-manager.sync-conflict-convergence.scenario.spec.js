@@ -1,7 +1,7 @@
 /**
  * Scenario: an auto-resolvable sync conflict converges after one syncNow().
  *
- * Requirement (docs/architecture/STORAGE.md Read path and Sync Conflict Logic, docs/spec/05-data-storage.md "only cloud winning converges"): after syncNow() resolves an auto conflict, both storage areas hold the merged result, so the next syncNow() finds no divergence and writes nothing to chrome.storage.sync. When the cloud side is newer, local receives the merged index, the order meta and every cloud-only prompt group, so an offline read still lists them. When the local reorder is newer, sync receives the local index and order meta.
+ * Requirement (docs/spec/05-data-storage.md "only cloud winning converges"): after syncNow() resolves an auto conflict, both storage areas hold the merged result, so the next syncNow() finds no divergence and writes nothing to chrome.storage.sync. When the cloud side is newer, local receives the merged index, the order meta and every cloud-only prompt group, so an offline read still lists them. When the local reorder is newer, sync receives the local index and order meta.
  *
  * Real StorageManager bundles, real in-memory chrome.storage double (test/fixtures/chrome-storage-mock.js); only chrome.storage is stubbed. Assertions read storage contents and count chrome.storage.sync.set calls.
  */
