@@ -3,7 +3,7 @@
  *
  * 單一職責：宣告 MAIN world 腳本（content/censor-xhr-hook.js、content/temporary-chat-history-hook.js、content/temporary-chat-fiber-delete.js）與 isolated world 之間 window.postMessage 的 type 字串，字串只在此處定義一次。
  * 例外：content/censor-xhr-hook.js 內嵌其發送的型別字串，原因與一致性要求見該檔的 MESSAGE_TYPES 註解。
- * 載入：MAIN world 腳本看不到 isolated world 的全域，所以本檔同時由 content/main-world-injector.js 先於 content/temporary-chat-history-hook.js 與 content/temporary-chat-fiber-delete.js 注入 MAIN world（列入 web_accessible_resources），並由 utils/temporary-chat-constants.js 在 isolated world 與 service worker 讀取。
+ * 載入：MAIN world 腳本看不到 isolated world 的全域，所以本檔同時由 content/main-world-injector.js 先於讀取本表的各 hook 注入 MAIN world（腳本清單見該檔的 MAIN_WORLD_SCRIPTS，列入 web_accessible_resources），並由 utils/temporary-chat-constants.js 在 isolated world 與 service worker 讀取。
  * 無載入期副作用，僅指派全域；不依賴 document，任何 world 皆可載入。
  */
 (function (root) {
