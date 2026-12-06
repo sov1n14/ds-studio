@@ -1,22 +1,32 @@
 /**
  * DS studio — XHR Hook (main world script)
- * Injected into the page's main world via <script src="..."> to bypass CSP.
+ * Loaded by the manifest.json content_scripts entry with "world": "MAIN" and "run_at": "document_start", so it patches XMLHttpRequest and fetch before any page script runs.
  * Intercepts /api/v0/chat/completion and /api/v0/chat/edit_message XHR requests and parses SSE fragments.
  * Reads the /api/v0/chat_session/create response (XHR and fetch) and posts DSS_CHAT_CREATE_DETECTED { createdSessionId }.
  * Reads the /api/v0/chat/completion request body (XHR and fetch) and posts DSS_CHAT_COMPLETION_DETECTED { chatSessionId }.
- * Depends on SseParser (sse-parser.js) and DSS_TEMP_CHAT_MESSAGE_TYPES (utils/temporary-chat-message-types.js) loaded in the same scope.
+ * Buffers every created session id (deduplicated) and the latest authorization token; when the isolated world posts the replay request at init, re-posts DSS_CHAT_CREATE_DETECTED for each buffered id and DSS_AUTH_CAPTURED for the latest token. Completions and fragment-complete messages are never buffered or replayed.
+ * Depends on SseParser (sse-parser.js) loaded before it in the same manifest entry; the message type strings are inlined because utils/temporary-chat-message-types.js is not loaded in this world.
  */
 (function () {
     'use strict';
 
-    // postMessage 型別取自 MAIN world 共用型別表（本檔看不到 isolated world 常數，由 content/main-world-injector.js 先行注入該表）
-    var MESSAGE_TYPES = globalThis.DSS_TEMP_CHAT_MESSAGE_TYPES;
-    if (!MESSAGE_TYPES) { throw new Error('[DSS] censor-xhr-hook needs utils/temporary-chat-message-types.js injected first'); }
+    // postMessage 型別：本檔於 document_start 載入，看不到型別表，故內嵌；每個值必須與 utils/temporary-chat-message-types.js 中同名鍵的值一致
+    var MESSAGE_TYPES = {
+        CHAT_CREATE: 'DSS_CHAT_CREATE_DETECTED',
+        CHAT_COMPLETION: 'DSS_CHAT_COMPLETION_DETECTED',
+        FRAGMENT_COMPLETE: 'DSS_FRAGMENT_COMPLETE',
+        AUTH_CAPTURED: 'DSS_AUTH_CAPTURED',
+    };
+
+    // isolated world 初始化時發出的重播請求型別（必須與 content/temporary-chat-delete.js 的 REPLAY_REQUEST_TYPE 一致）
+    var REPLAY_REQUEST_TYPE = 'DSS_MAIN_WORLD_REPLAY_REQUEST';
 
     var originalOpen = XMLHttpRequest.prototype.open;
     var originalSend = XMLHttpRequest.prototype.send;
     var originalSetRequestHeader = XMLHttpRequest.prototype.setRequestHeader;
     var lastCapturedAuth = null;
+    // 本文件內觀察到的 create session id（去重、保留觀察順序），供 isolated world 載入較晚時重播
+    var seenCreatedSessionIds = new Set();
 
     // 需攔截的端點路徑清單：一般補全與訊息編輯均使用相同的 SSE 回應格式
     var INTERCEPTED_ENDPOINTS = ['/api/v0/chat/completion', '/api/v0/chat/edit_message'];
@@ -70,11 +80,22 @@
         console.warn('[DSS] censor-xhr-hook: chat_session/create response carries no session id; the session will not be marked temporary', err === undefined ? '' : err);
     }
 
-    /** 以 create 回應物件通知 isolated world 新建立的 session id */
+    /** 通知 isolated world 一個新建立的 session id（即時通知與重播共用同一訊息格式） */
+    function postCreatedSession(createdSessionId) {
+        window.postMessage({ type: MESSAGE_TYPES.CHAT_CREATE, createdSessionId: createdSessionId }, '*');
+    }
+
+    /** 通知 isolated world 擷取到的 authorization token（即時通知與重播共用同一訊息格式） */
+    function postAuthCaptured(authorization) {
+        window.postMessage({ type: MESSAGE_TYPES.AUTH_CAPTURED, authorization: authorization }, '*');
+    }
+
+    /** 以 create 回應物件記錄並通知 isolated world 新建立的 session id */
     function notifyCreatedSession(payload) {
         var createdSessionId = extractCreatedSessionId(payload);
         if (!createdSessionId) { warnUnreadableCreate(); return; }
-        window.postMessage({ type: MESSAGE_TYPES.CHAT_CREATE, createdSessionId: createdSessionId }, '*');
+        seenCreatedSessionIds.add(createdSessionId);
+        postCreatedSession(createdSessionId);
     }
 
     /** 通知 isolated world 補全請求所屬的對話 id */
@@ -184,7 +205,7 @@
     XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
         if (name.toLowerCase() === 'authorization' && value !== lastCapturedAuth) {
             lastCapturedAuth = value;
-            window.postMessage({ type: MESSAGE_TYPES.AUTH_CAPTURED, authorization: value }, '*');
+            postAuthCaptured(value);
         }
         return originalSetRequestHeader.apply(this, arguments);
     };
@@ -201,4 +222,27 @@
         if (isCreateUrl(url)) { observeFetchCreate(responsePromise); }
         return responsePromise;
     };
+
+    /** 是否為同源、來自本視窗（isolated world 與頁面共用同一個 window）的重播請求 */
+    function isReplayRequest(event) {
+        return event.source === window &&
+            event.origin === window.location.origin &&
+            !!event.data && event.data.type === REPLAY_REQUEST_TYPE;
+    }
+
+    /** 重播已記錄的 create session id 與最新 token；completion 為送出當下的事件，一律不重播 */
+    function replayBufferedState() {
+        seenCreatedSessionIds.forEach(postCreatedSession);
+        if (lastCapturedAuth !== null) { postAuthCaptured(lastCapturedAuth); }
+    }
+
+    // isolated world 於 document_end 才載入，頁面載入初期的 create 與 token 已先送出，故由其初始化時請求重播
+    window.addEventListener('message', function (event) {
+        if (!isReplayRequest(event)) { return; }
+        try {
+            replayBufferedState();
+        } catch (err) {
+            console.error('[DSS] censor-xhr-hook replay:', err);
+        }
+    });
 })();

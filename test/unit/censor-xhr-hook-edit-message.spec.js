@@ -50,7 +50,8 @@ function loadXhrHook(SseParser) {
         XMLHttpRequest: MockXMLHttpRequest,
         SseParser,
         DSS_TEMP_CHAT_MESSAGE_TYPES: loadClassicScript('utils/temporary-chat-message-types.js').DSS_TEMP_CHAT_MESSAGE_TYPES,
-        window: { postMessage: vi.fn((data) => postedMessages.push(data)) },
+        // A real window also takes message listeners: the document_start hook listens for the isolated world's replay request
+        window: { postMessage: vi.fn((data) => postedMessages.push(data)), addEventListener() {}, removeEventListener() {} },
     });
 
     return {

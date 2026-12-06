@@ -50,9 +50,9 @@
                 .catch((err) => console.error('[DSS] temporary-chat-delete.handlers relayAuthToken:', err));
         }
 
-        /** 監聽器掛載期間的 auth 訊息：保存 token 並立即交給 SW（離開時刪除可能在切換關閉後才發生）。 */
+        /** 監聽器掛載期間的 auth 訊息：保存 token 並立即交給 SW（離開時刪除可能在切換關閉後才發生）；與目前 token 相同者（如 hook 重播）不重複交給 SW。 */
         function handleAuthMessage(e) {
-            if (holdAuthMessage(e)) relayAuthToken(state.capturedAuthToken);
+            if (e.data?.authorization !== state.capturedAuthToken && holdAuthMessage(e)) relayAuthToken(state.capturedAuthToken);
         }
 
         /**

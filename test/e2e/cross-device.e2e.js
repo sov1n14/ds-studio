@@ -15,8 +15,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 const test = withDeleteGuard(base);
 
-// 首次送出需要回放的 chat_session/create 延遲 400 毫秒，頁面世界的掛鉤才看得到它（同 temp-chat.e2e.js）。
-test.use({ replayLatency: { history: 400, create: 400 } });
+// 回放的 history 答覆延遲 400 毫秒（真實伺服器的延遲）；chat_session/create 答覆不延遲，與真實伺服器一樣立即回應（同 temp-chat.e2e.js）。
+test.use({ replayLatency: { history: 400 } });
 
 /**
  * 釘住清除流程的前提：臨時對話開啟、本裝置 id 為新產生的 uuid，並等待本裝置持有權杖（開關開啟時首頁分頁交給 service worker 的權杖；清除流程沒有權杖不刪除）。

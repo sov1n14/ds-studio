@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 | Version | Summary |
 |-|-|
+| [4.39.48](changelog/v4.md#43948---2026-12-06) | Fixes a temporary conversation being neither hidden from the sidebar nor deleted in a second tab opened from a bookmark with the toggle already on: the XHR hook loaded after the page sent its page-load `chat_session/create`; the hook now loads at `document_start` through its own manifest entry, and the content script asks it at init to replay the created session ids and the latest token it saw |
 | [4.39.47](changelog/v4.md#43947---2026-11-29) | Defines the code block banner selector once in `ds-selectors.js` for auto-copy and Markdown export without changing behavior |
 | [4.39.46](changelog/v4.md#43946---2026-11-25) | Makes the popup check a permission as held through the shared permission-kind lookup, counting only an exact `true`, so the popup no longer keeps its own held check beside the lookup |
 | [4.39.45](changelog/v4.md#43945---2026-11-25) | Merges the two permission-kind tables of the popup and the service worker into one `StorageManager.buildHasPermissionOfKind` lookup without changing behavior |

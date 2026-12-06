@@ -17,13 +17,13 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+// content/sse-parser.js and content/censor-xhr-hook.js run from the manifest's document_start MAIN-world content_scripts entry (test/unit/manifest.main-world-document-start.spec.js), so the injector adds only these three.
 const EXPECTED_SCRIPTS = [
-    'content/sse-parser.js',
     'utils/temporary-chat-message-types.js',
-    'content/censor-xhr-hook.js',
     'content/temporary-chat-history-hook.js',
     'content/temporary-chat-fiber-delete.js',
 ];
+const DOCUMENT_START_SCRIPTS = ['content/sse-parser.js', 'content/censor-xhr-hook.js'];
 
 // happy-dom synchronously fetches any connected <script src>, and throws a noisy
 // DOMException for the chrome-extension: scheme it cannot fetch. A data: URL is
@@ -81,7 +81,7 @@ afterEach(() => {
 });
 
 describe('MAIN_WORLD_SCRIPTS', () => {
-    it('lists exactly the five MAIN-world scripts, sse-parser first', async () => {
+    it('lists exactly the three MAIN-world scripts, the message types first', async () => {
         const { MAIN_WORLD_SCRIPTS } = await load();
         expect(MAIN_WORLD_SCRIPTS).toEqual(EXPECTED_SCRIPTS);
     });
@@ -90,16 +90,21 @@ describe('MAIN_WORLD_SCRIPTS', () => {
         const { MAIN_WORLD_SCRIPTS } = await load();
         const typesIndex = MAIN_WORLD_SCRIPTS.indexOf('utils/temporary-chat-message-types.js');
         expect(typesIndex, 'message types listed').toBeGreaterThanOrEqual(0);
-        ['content/censor-xhr-hook.js', 'content/temporary-chat-history-hook.js', 'content/temporary-chat-fiber-delete.js'].forEach((hook) => {
+        ['content/temporary-chat-history-hook.js', 'content/temporary-chat-fiber-delete.js'].forEach((hook) => {
             expect(MAIN_WORLD_SCRIPTS.indexOf(hook), `${hook} listed`).toBeGreaterThan(typesIndex);
         });
     });
 });
 
 describe('inject()', () => {
-    it('appends exactly five <script> elements in declared order', async () => {
+    it('appends exactly three <script> elements in declared order', async () => {
         await load();
         expect(appendedSrcs).toEqual(EXPECTED_SCRIPTS.map(url));
+    });
+
+    it('R5d: never injects sse-parser.js or censor-xhr-hook.js, which run from the document_start MAIN-world entry', async () => {
+        await load();
+        expect(appendedSrcs.filter((src) => DOCUMENT_START_SCRIPTS.some((file) => src === url(file))), 'a second copy of the hook would patch XMLHttpRequest twice').toEqual([]);
     });
 
     it('resolves every src through chrome.runtime.getURL, in declared order', async () => {
@@ -115,7 +120,7 @@ describe('inject()', () => {
         await settleObserver();
 
         expect(appendedSrcs).toEqual(afterAutoStart);
-        expect(appendedSrcs).toHaveLength(5);
+        expect(appendedSrcs).toHaveLength(3);
     });
 
     it('returns false and logs a [DSS] error instead of throwing when getURL fails', async () => {

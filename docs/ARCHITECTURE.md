@@ -17,7 +17,7 @@ ds-studio/
 │   ├── retry-until.js       ─  Polling-until-ready utility (fixed-interval retry with cap)
 │   ├── mobile-device.js     ─  Mobile device detection shared utility
 │   ├── width-feature.js     ─  Shared factory for vw-percentage CSS injection width features
-│   ├── main-world-injector.js ─  One-shot injector for all MAIN-world scripts from isolated world
+│   ├── main-world-injector.js ─  One-shot `<script src>` injector, run from the isolated world at document_end, for the three temporary-conversation MAIN-world scripts (`utils/temporary-chat-message-types.js`, `content/temporary-chat-history-hook.js`, `content/temporary-chat-fiber-delete.js`) in that order
 │   ├── prompt-injector.controller.js ─  Prefix assembly, textarea injection, Enter & send-button interception
 │   ├── prompt-injector.send-button.js ─  Send-button identification, enabled-state check, textarea resolution, composer attachment detection
 │   ├── chat-binding-controller.js ─  Current-conversation ↔ preset binding state machine, SPA navigation detection
@@ -107,8 +107,8 @@ ds-studio/
 │   ├── go-top.css           ─  GoToTop & export-toast styles
 │   ├── prevent-auto-scroll-bridge.js  ─  Isolated-world bridge for auto-scroll suppression (+ persistent mode, v4.12.0)
 │   ├── preset-dropdown.css  ─  Overlay dropdown component styles
-│   ├── sse-parser.js *      ─  SSE stream parser (web accessible)
-│   ├── censor-xhr-hook.js * ─  XHR monkey-patch for SSE interception (web accessible)
+│   ├── sse-parser.js ‡      ─  SSE stream parser; listed before the hook in the MAIN-world document_start entry
+│   ├── censor-xhr-hook.js ‡ ─  XHR monkey-patch for SSE interception; MAIN-world document_start entry that buffers the created session ids and the latest auth token and re-posts them when the isolated world sends `DSS_MAIN_WORLD_REPLAY_REQUEST`
 │   └── prevent-auto-scroll.js *       ─  Main-world auto-scroll patch (web accessible)
 ├── background/                 ─  Service worker
 │   ├── service-worker.js       ─  Background service worker: startup remediation, alarm-based retry, sync scheduling (v4.9.0)
@@ -189,7 +189,7 @@ ds-studio/
 │   ├── storage-manager.settings-read.js ─  Settings read bundle: allowlist-driven getSettings() + getActivePromptContent()
 │   ├── message-constants.js          ─  Cross-layer message type and URL constants (merged)
 │   ├── editor-flush-channel.js ─  DSSEditorFlushChannel: requestEditorFlush / listenForFlushRequests, the save-before-close and save-before-navigate message round trip (v4.39.12)
-│   ├── temporary-chat-message-types.js ─  DSS_TEMP_CHAT_MESSAGE_TYPES: the seven window.postMessage types between the MAIN-world hooks and the isolated world, defined once; injected into the MAIN world before the hooks (web accessible) and read by `temporary-chat-constants.js` (v4.39.42)
+│   ├── temporary-chat-message-types.js ─  DSS_TEMP_CHAT_MESSAGE_TYPES: the seven window.postMessage types between the MAIN-world hooks and the isolated world, defined once; injected into the MAIN world before the history hook and the fiber-delete hook (web accessible) and read by `temporary-chat-constants.js` (v4.39.42); `censor-xhr-hook.js` runs where the table is absent and inlines the four types it posts, each equal to the table value
 │   ├── temporary-chat-constants.js ─  Shared constants for the temporary-chat feature, loaded by content scripts and the service worker (moved from content/ in v4.29.2); republishes the postMessage types from `temporary-chat-message-types.js`
 │   ├── deepseek-api.js         ─  DSSDeepSeekApi.performDeleteFetch: the single chat_session/delete fetch, shared by the service worker and content delete flow (v4.29.2 merge)
 │   ├── debounce.js             ─  The single trailing-edge debounce (globalThis.DSSDebounce)
@@ -224,7 +224,7 @@ ds-studio/
 >
 > `†` = File is **not** in the `manifest.json` `content_scripts` list; loaded only by `background/service-worker.js` via `importScripts`, executing in the service worker context.
 >
-> `‡` = Statically loaded into the page MAIN world by a `manifest.json` `content_scripts` entry with `"world": "MAIN"` (unlike the web_accessible_resources scripts injected via `main-world-injector.js`).
+> `‡` = Statically loaded into the page MAIN world by a `manifest.json` `content_scripts` entry with `"world": "MAIN"` (unlike the web_accessible_resources scripts injected via `main-world-injector.js`). The click bridge entries run at `document_end`; the entry of `sse-parser.js` and `censor-xhr-hook.js` runs at `document_start`, so the hook patches `XMLHttpRequest` before any page script sends the page-load `chat_session/create`.
 
 ### E2E Specs
 
@@ -360,7 +360,7 @@ per-frame: apply(reposition) → measure(buttonRect.left) → compare(epsilon) �
 
 Temporary conversation deletion uses a two-layer architecture for reliability:
 
-- **Layer 1 (real-time, content script)**: SPA navigation uses Fiber/API deletion; `beforeunload` hands the conversation to the service worker (see Tab-Close Grace Period below). A resident listener in `content/temporary-chat-delete.js` captures the auth token on every page load, so turning the toggle on after the page loaded still lets the worker delete after a tab close.
+- **Layer 1 (real-time, content script)**: SPA navigation uses Fiber/API deletion; `beforeunload` hands the conversation to the service worker (see Tab-Close Grace Period below). A resident listener in `content/temporary-chat-delete.js` captures the auth token on every page load, so turning the toggle on after the page loaded still lets the worker delete after a tab close. The XHR hook loads at `document_start` and the content scripts at `document_end`, so `init()` posts `DSS_MAIN_WORLD_REPLAY_REQUEST` once after attaching its listeners and the hook re-posts the created session ids and the latest token it buffered (see [Creation Detection and Auth Capture](spec/04-features.md#21-temporary-conversation)).
 - **Layer 2 (remediation, Service Worker)**: `chrome.runtime.onStartup`, `chrome.runtime.onInstalled`, the `dss-delete-retry` alarm, and the sync-area `chrome.storage.onChanged` listener each call `remediatePendingDeletes()`, which reads the shared pending-delete queue from `chrome.storage.sync` and retries every lease-expired entry with the device's own locally-cached auth token. The function takes no argument and applies the same lease gate on all four paths. All four triggers start their sweep through `runQueuedSweep`, which appends each sweep to one promise chain so queue jobs run one at a time, and the sync-change listener starts no sweep while a job, its nested jobs or its closing broadcast rounds are in flight, so a queued uuid receives one delete request; a queue addition seen in that window makes the job re-arm the retry alarm and broadcast again before it ends, and each delete request first confirms that the uuid is still queued (rules in [Feature Spec Single In-Flight Sweep](spec/04-features.md#21-temporary-conversation)).
 - **Cross-device source of truth**: The pending-delete queue (`dss-pending-deletes-sync`, containing `{ chatUuid, attemptCount, lastActiveAt, ownerDeviceId }`) lives only in `chrome.storage.sync`. Any device signed into the same Chrome account can remediate any expired queue entry.
 - **Owning device**: `ownerDeviceId` is the id stored under the `chrome.storage.local` key `dss-device-id`, never synced. `addPendingDelete()` creates it once per device with `crypto.randomUUID()` inside the store mutex; when that local write fails the entry is stored with a `null` owner, so every device treats it as foreign.

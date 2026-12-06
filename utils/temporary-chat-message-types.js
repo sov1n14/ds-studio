@@ -2,6 +2,7 @@
  * DS studio — Temporary Chat 的 MAIN world postMessage 型別（utils/temporary-chat-message-types.js）
  *
  * 單一職責：宣告 MAIN world 腳本（content/censor-xhr-hook.js、content/temporary-chat-history-hook.js、content/temporary-chat-fiber-delete.js）與 isolated world 之間 window.postMessage 的 type 字串，字串只在此處定義一次。
+ * 例外：content/censor-xhr-hook.js 由 manifest.json 的 document_start MAIN world 項目載入，看不到本表，故內嵌其發送的 CHAT_CREATE、CHAT_COMPLETION、FRAGMENT_COMPLETE、AUTH_CAPTURED 四個字串，值必須與本表一致。
  * 載入：MAIN world 腳本看不到 isolated world 的全域，所以本檔同時由 content/main-world-injector.js 先於這些腳本注入 MAIN world（列入 web_accessible_resources），並由 utils/temporary-chat-constants.js 在 isolated world 與 service worker 讀取。
  * 無載入期副作用，僅指派全域；不依賴 document，任何 world 皆可載入。
  */
