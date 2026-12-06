@@ -389,7 +389,7 @@ describe('censor-reply-restore.markdown fence rule anchors', () => {
     });
 });
 
-// Fence rule: docs/spec/04-features.md (RESPONSE fragments). The label can hold the line terminators \r, U+2028 and U+2029 that a JavaScript `.` does not match, so such a fence line must still open a block (the parent commit opened one for backticks).
+// Fence rule: docs/spec/04-features.md (RESPONSE fragments); a fence line whose label holds \r, U+2028 or U+2029 must still open a block, rationale in the opener regex comment of content/censor-reply-restore.markdown.js.
 describe('censor-reply-restore.markdown fence line with a line-terminator character in its label', () => {
     const BT3 = String.fromCharCode(96, 96, 96);
 
