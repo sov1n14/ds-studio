@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadClassicScript } from '../helpers/load-classic-script.js';
 import { SSE_TEXT as SEARCH_CENSORED_SSE, ANSWER_TEXT } from '../fixtures/sse/edit-message-search-censored.js';
+import { CHAT_SESSION_ID, EDIT_PROMPT, EDIT_REQUEST_BODY, EDIT_SSE_TEXT as LIVE_EDIT_SSE, REGENERATE_REQUEST_BODY, REGENERATE_SSE_TEXT, REGENERATE_THINK_TEXT, REGENERATE_RESPONSE_TEXT } from '../fixtures/sse/regenerate-after-edit-censored.js';
 
 /**
  * Unit tests for censor-xhr-hook.js — edit_message endpoint support (v2.9+)
@@ -9,8 +10,9 @@ import { SSE_TEXT as SEARCH_CENSORED_SSE, ANSWER_TEXT } from '../fixtures/sse/ed
  *   A. URL matching: getMatchedEndpoint observable behavior via send() guard
  *   B. edit_message SSE end-to-end parsing (THINK + BATCH CONTENT_FILTER + TEMPLATE_RESPONSE)
  *   C. Request-body extraction for edit_message payload
- *   D. Obsolescence guard: both endpoints must be intercepted
+ *   D. Obsolescence guard: completion, edit_message and regenerate must all be intercepted
  *   E. Search reply censored after the answer streamed (live capture, fragments added by full-array events)
+ *   F. Regenerated reply censored after the answer streamed (live capture of edit_message then regenerate on one page)
  */
 
 // ── Helpers to load IIFEs ────────────────────────────────────────────────────
@@ -296,9 +298,9 @@ describe('censor-xhr-hook — edit_message endpoint support', () => {
         });
     });
 
-    // ── Group D: Regression — both endpoints must remain intercepted ─────────
+    // ── Group D: Regression — completion, edit_message and regenerate must remain intercepted
 
-    describe('D. Regression: both endpoints are intercepted', () => {
+    describe('D. Regression: completion, edit_message and regenerate are intercepted', () => {
         it('D1: both completion and edit_message URLs install the SSE listener (wasHooked=true)', () => {
             const ctx2 = loadXhrHook(SseParser);
             const r1 = simulateXhr(ctx2, '/api/v0/chat/completion', '{}', COMPLETION_SSE);
@@ -314,6 +316,26 @@ describe('censor-xhr-hook — edit_message endpoint support', () => {
             // /chat/completion also posts DSS_CHAT_COMPLETION_DETECTED { chatSessionId } at send(); count only the fragment messages
             const fragmentMessages = ctx2.postedMessages.filter(m => m.type === 'DSS_FRAGMENT_COMPLETE');
             expect(fragmentMessages).toHaveLength(2);
+        });
+
+        it('D3: the regenerate URL, short and full, installs the SSE listener alongside completion and edit_message', () => {
+            const ctx2 = loadXhrHook(SseParser);
+            const hooked = {
+                completion: simulateXhr(ctx2, '/api/v0/chat/completion', '{}', COMPLETION_SSE).wasHooked,
+                editMessage: simulateXhr(ctx2, '/api/v0/chat/edit_message', '{}', EDIT_MESSAGE_SSE).wasHooked,
+                regenerateShort: simulateXhr(ctx2, '/api/v0/chat/regenerate', REGENERATE_REQUEST_BODY, REGENERATE_SSE_TEXT).wasHooked,
+                regenerateFull: simulateXhr(ctx2, 'https://chat.deepseek.com/api/v0/chat/regenerate', REGENERATE_REQUEST_BODY, REGENERATE_SSE_TEXT).wasHooked,
+            };
+            expect(hooked, 'DeepSeek streams a regenerated reply from /chat/regenerate, so the hook must intercept it like the other two endpoints').toEqual({ completion: true, editMessage: true, regenerateShort: true, regenerateFull: true });
+        });
+
+        it('D4: one completion, one edit_message and one regenerate call post one DSS_FRAGMENT_COMPLETE each, for their own reply ids', () => {
+            const ctx2 = loadXhrHook(SseParser);
+            simulateXhr(ctx2, '/api/v0/chat/completion', '{}', COMPLETION_SSE);
+            simulateXhr(ctx2, '/api/v0/chat/edit_message', '{}', EDIT_MESSAGE_SSE);
+            simulateXhr(ctx2, '/api/v0/chat/regenerate', REGENERATE_REQUEST_BODY, REGENERATE_SSE_TEXT);
+            const repliedIds = ctx2.postedMessages.filter(m => m.type === 'DSS_FRAGMENT_COMPLETE').map(m => m.messageId);
+            expect(repliedIds, 'completion replies 10, edit_message replies 4, the regenerate stream replies 14').toEqual([10, 4, 14]);
         });
     });
 
@@ -340,6 +362,50 @@ describe('censor-xhr-hook — edit_message endpoint support', () => {
             }
             expect(msg.fragments.filter(f => f.type === 'TEMPLATE_RESPONSE'), 'the refusal template must not be posted as a fragment').toEqual([]);
             expect(msg.censored).toBe(true);
+        });
+    });
+
+    // ── Group F: regenerated reply censored after the answer streamed ────────
+
+    // Live capture and message ids: see the header of test/fixtures/sse/regenerate-after-edit-censored.js; the prompt recovery rule is in the header of content/censor-xhr-hook.js.
+    describe('F. regenerate reply censored after the answer streamed', () => {
+        const replyFor = (ctx, messageId) => ctx.postedMessages.filter(m => m.type === 'DSS_FRAGMENT_COMPLETE' && m.messageId === messageId);
+
+        it('F1: a censored regenerate posts one DSS_FRAGMENT_COMPLETE for reply 14, censored, holding the streamed THINK and RESPONSE texts and no TEMPLATE_RESPONSE', () => {
+            simulateXhr(hookCtx, 'https://chat.deepseek.com/api/v0/chat/regenerate', REGENERATE_REQUEST_BODY, REGENERATE_SSE_TEXT);
+            const posted = replyFor(hookCtx, 14);
+            expect(posted, 'the regenerated reply 14 must be posted exactly once so the censored reply can be restored').toHaveLength(1);
+            const msg = posted[0];
+            expect(msg.censored, 'the stream ended with status CONTENT_FILTER').toBe(true);
+            expect(msg.aborted, 'CONTENT_FILTER ends the stream, so the reply is not aborted').toBe(false);
+            expect(msg.chatSessionId, 'the regenerate body carries the conversation id').toBe(CHAT_SESSION_ID);
+            expect(msg.fragments.filter(f => f.type === 'THINK').map(f => f.content), 'the THINK fragment holds the thinking DeepSeek streamed').toEqual([REGENERATE_THINK_TEXT]);
+            expect(msg.fragments.filter(f => f.type === 'RESPONSE').map(f => f.content), 'the RESPONSE fragment holds the answer DeepSeek streamed before censoring').toEqual([REGENERATE_RESPONSE_TEXT]);
+            expect(msg.fragments.filter(f => f.type === 'TEMPLATE_RESPONSE'), 'the refusal template must not be posted as a fragment').toEqual([]);
+        });
+
+        it('F2: after the edit_message whose reply it regenerates, the regenerate post carries that edit_message prompt (both streams name request message 12)', () => {
+            simulateXhr(hookCtx, 'https://chat.deepseek.com/api/v0/chat/edit_message', EDIT_REQUEST_BODY, LIVE_EDIT_SSE);
+            simulateXhr(hookCtx, 'https://chat.deepseek.com/api/v0/chat/regenerate', REGENERATE_REQUEST_BODY, REGENERATE_SSE_TEXT);
+            const posted = replyFor(hookCtx, 14);
+            expect(posted, 'the regenerated reply 14 must be posted exactly once').toHaveLength(1);
+            expect(posted[0].promptText, 'the regenerate body has no prompt; the prompt of user message 12 came with the edit_message request').toBe(EDIT_PROMPT);
+        });
+
+        it('F3: a regenerate with no earlier exchange on the page still posts reply 14, with promptText null as for any request without a prompt', () => {
+            simulateXhr(hookCtx, 'https://chat.deepseek.com/api/v0/chat/regenerate', REGENERATE_REQUEST_BODY, REGENERATE_SSE_TEXT);
+            const posted = replyFor(hookCtx, 14);
+            expect(posted, 'the regenerated reply 14 must be posted even when the page never saw its prompt').toHaveLength(1);
+            expect(posted[0].promptText).toBeNull();
+        });
+
+        it('F4: a regenerate does not borrow the prompt of an earlier exchange for a different request message', () => {
+            // EDIT_MESSAGE_SSE names request message 3, not 12
+            simulateXhr(hookCtx, '/api/v0/chat/edit_message', JSON.stringify({ chat_session_id: CHAT_SESSION_ID, message_id: 3, prompt: 'a prompt for request message 3' }), EDIT_MESSAGE_SSE);
+            simulateXhr(hookCtx, 'https://chat.deepseek.com/api/v0/chat/regenerate', REGENERATE_REQUEST_BODY, REGENERATE_SSE_TEXT);
+            const posted = replyFor(hookCtx, 14);
+            expect(posted, 'the regenerated reply 14 must be posted exactly once').toHaveLength(1);
+            expect(posted[0].promptText, 'request message 3 is not the user message reply 14 answers').toBeNull();
         });
     });
 });

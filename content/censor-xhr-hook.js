@@ -1,7 +1,8 @@
 /**
  * DS studio — XHR Hook (main world script)
  * Loaded by the manifest.json content_scripts entry with "world": "MAIN" and "run_at": "document_start", so it patches XMLHttpRequest and fetch before any page script runs.
- * Intercepts /api/v0/chat/completion and /api/v0/chat/edit_message XHR requests and parses SSE fragments.
+ * Intercepts /api/v0/chat/completion, /api/v0/chat/edit_message and /api/v0/chat/regenerate XHR requests and parses SSE fragments.
+ * A regenerate request body carries no prompt: its promptText comes from the earlier intercepted request on this page whose body carried a prompt and whose stream's ready event named the same (chat_session_id, request_message_id) pair, or is null when no such request exists.
  * Reads the /api/v0/chat_session/create response (XHR and fetch) and posts DSS_CHAT_CREATE_DETECTED { createdSessionId }.
  * Reads the /api/v0/chat/completion request body (XHR and fetch) and posts DSS_CHAT_COMPLETION_DETECTED { chatSessionId }.
  * Buffers every created session id (deduplicated) and the latest authorization token; when the isolated world posts the replay request at init, re-posts DSS_CHAT_CREATE_DETECTED for each buffered id and DSS_AUTH_CAPTURED for the latest token. Completions and fragment-complete messages are never buffered or replayed.
@@ -27,9 +28,11 @@
     var lastCapturedAuth = null;
     // 本文件內觀察到的 create session id（去重、保留觀察順序），供 isolated world 載入較晚時重播
     var seenCreatedSessionIds = new Set();
+    // 已完成請求的 prompt，以 buildPromptKey 的鍵記錄（找回規則見檔頭）
+    var promptsByRequestKey = new Map();
 
-    // 需攔截的端點路徑清單：一般補全與訊息編輯均使用相同的 SSE 回應格式
-    var INTERCEPTED_ENDPOINTS = ['/api/v0/chat/completion', '/api/v0/chat/edit_message'];
+    // 需攔截的端點路徑清單：一般補全、訊息編輯與重新產生回覆均使用相同的 SSE 回應格式
+    var INTERCEPTED_ENDPOINTS = ['/api/v0/chat/completion', '/api/v0/chat/edit_message', '/api/v0/chat/regenerate'];
 
     // 新對話建立 API 端點（必須與 temporary-chat-constants.js 中的值一致）
     var CREATE_ENDPOINT = '/api/v0/chat_session/create';
@@ -66,6 +69,31 @@
     function readChatSessionId(body) {
         var id = parseJsonBody(body).chat_session_id;
         return typeof id === 'string' && id ? id : null;
+    }
+
+    /** 由 SSE 的 ready 事件資料行取出 request_message_id（回覆所回應的使用者訊息）；其他行或格式不符回傳 null */
+    function readRequestMessageId(line) {
+        if (!line || !line.startsWith('data: ')) { return null; }
+        var id = parseJsonBody(line.slice(6)).request_message_id;
+        return typeof id === 'number' ? id : null;
+    }
+
+    /** 組合 prompt 對照鍵；訊息 id 只在單一對話內唯一，故須帶對話 id，任一部分缺少時回傳 null */
+    function buildPromptKey(chatSessionId, requestMessageId) {
+        if (typeof chatSessionId !== 'string' || !chatSessionId || requestMessageId === null) { return null; }
+        return chatSessionId + ':' + requestMessageId;
+    }
+
+    /** 記錄請求主體帶來的 prompt；鍵或 prompt 缺少時不記錄 */
+    function rememberPrompt(promptKey, promptText) {
+        if (promptKey === null || promptText === null) { return; }
+        promptsByRequestKey.set(promptKey, promptText);
+    }
+
+    /** 以鍵找回先前記錄的 prompt（規則見檔頭） */
+    function lookupPrompt(promptKey) {
+        if (promptKey === null || !promptsByRequestKey.has(promptKey)) { return null; }
+        return promptsByRequestKey.get(promptKey);
     }
 
     /** 由 create 回應物件取出新建立的 session id（data.biz_data.chat_session.id）；格式不符回傳 null */
@@ -160,6 +188,7 @@
 
         var state = SseParser.createState();
         var buffer = '';
+        var requestMessageId = null;
 
         // 剖析請求主體以取得 chat_session_id 與 prompt，作為重新整理定位锚點
         var parsedBody = parseJsonBody(body);
@@ -173,6 +202,8 @@
 
                 var lines = newData.split('\n');
                 for (var i = 0; i < lines.length; i++) {
+                    // ready 事件位於回覆開始之前，故只在回覆開始前讀取 request_message_id
+                    if (requestMessageId === null && !state.started) { requestMessageId = readRequestMessageId(lines[i]); }
                     SseParser.parseLine(state, lines[i]);
                 }
 
@@ -183,6 +214,8 @@
                     state.started;
 
                 if (shouldDispatch) {
+                    var promptKey = buildPromptKey(reqChatSessionId, requestMessageId);
+                    rememberPrompt(promptKey, reqPromptText);
                     window.postMessage({
                         type: MESSAGE_TYPES.FRAGMENT_COMPLETE,
                         messageId: state.messageId,
@@ -191,7 +224,7 @@
                         censored: state.censored,
                         aborted: !state.finished,
                         chatSessionId: reqChatSessionId,
-                        promptText: reqPromptText,
+                        promptText: reqPromptText !== null ? reqPromptText : lookupPrompt(promptKey),
                     }, '*');
                     state.messageId = null;
                 }

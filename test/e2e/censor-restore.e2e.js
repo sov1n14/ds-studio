@@ -4,6 +4,7 @@ import { blockSendRequests } from './helpers/composer.js';
 import { DEEPSEEK_ORIGIN, openConversation, shortestConversation } from './helpers/conversations.js';
 import { expectNeverWithin } from './helpers/observation.js';
 import { armReplyStub, openHome, REPLY_MESSAGE_ID, sendStubbedPrompt, sseEvent, USER_MESSAGE_ID } from './helpers/reply-stub.js';
+import { REGENERATE_LINES, REGENERATE_SSE_TEXT } from '../fixtures/sse/regenerate-after-edit-censored.js';
 import { DSSelectors } from './helpers/selectors.js';
 import { readBothAreas } from './helpers/settings.js';
 
@@ -109,6 +110,34 @@ const FRAGMENT_ARRAY_FORMS = [
     { form: 'a top-level response/fragments event', addFragments: (v) => sseEvent({ p: 'response/fragments', v }) },
     { form: 'the fragments entry of a response BATCH', addFragments: (v) => sseEvent({ p: 'response', o: 'BATCH', v: [{ p: 'fragments', v }, { p: 'has_pending_fragment', v: false }] }) },
 ];
+
+// 重新產生回覆（regenerate）：回放 test/fixtures/sse/regenerate-after-edit-censored.js 錄到的串流；提問的找回規則見 docs/spec/04-features.md 第 20 節 Prompt Recovery，訊息 id 與錄製細節見該 fixture 檔頭。
+// 離線通道重播的頁面程式能解析這段串流並顯示審查回覆（2026-12-07 實測）。
+// 先送出的 completion 由替身回覆一則正常完成的回覆，ready 事件的 id 取自該錄製（見下列常數）。
+const REGENERATE_PATH = '/api/v0/chat/regenerate';
+const REGENERATE_USER_MESSAGE_ID = 12;
+const REGENERATED_FROM_ID = 13;
+const REGENERATED_REPLY_ID = 14;
+const FIRST_ANSWER = 'First answer that the user regenerates.';
+// 錄到的回覆在審查前串流完的回答：`~~~` 區塊內的這一句。
+const REGENERATED_ANSWER = 'Why do some people say Winnie the Pooh would be banned in China?';
+/** 錄到的串流最後換上的 TEMPLATE_RESPONSE 文字，取自錄製本身。 */
+const REGENERATE_TEMPLATE_TEXT = REGENERATE_LINES.filter((line) => line.startsWith('data: '))
+    .map((line) => JSON.parse(line.slice('data: '.length)))
+    .flatMap((event) => (Array.isArray(event.v) ? event.v : []))
+    .filter((change) => change.p === 'fragments')
+    .flatMap((change) => change.v)
+    .find((fragment) => fragment.type === 'TEMPLATE_RESPONSE').content;
+
+/** 正常完成（FINISHED）的第一則回覆（回覆 13），ready 事件的 id 與錄到的 regenerate 串流相同。 */
+function firstAnswerBody() {
+    return [
+        sseEvent({ request_message_id: REGENERATE_USER_MESSAGE_ID, response_message_id: REGENERATED_FROM_ID, model_type: 'default' }, 'ready'),
+        sseEvent({ v: { response: { message_id: REGENERATED_FROM_ID, parent_id: REGENERATE_USER_MESSAGE_ID, model: '', role: 'ASSISTANT', thinking_enabled: false, ban_edit: false, ban_regenerate: false, status: 'WIP', incomplete_message: null, accumulated_token_usage: 0, files: [], feedback: null, inserted_at: Date.now() / 1000, search_enabled: false, fragments: [{ id: 2, type: 'RESPONSE', content: FIRST_ANSWER }], conversation_mode: 'DEFAULT', has_pending_fragment: false, auto_continue: false } } }),
+        sseEvent({ p: 'response/status', o: 'SET', v: 'FINISHED' }),
+        sseEvent({ click_behavior: 'none', auto_resume: false }, 'close'),
+    ].join('');
+}
 
 /** 一筆還原記錄，形狀依 docs/spec/04-features.md §20 Censor Reply Restore「Storage Records」。 */
 function record(session, messageId, content, restoredAt, promptKey) {
@@ -319,6 +348,36 @@ test.describe('censored reply restoration', { tag: '@offline' }, () => {
             await expect(item.getByText(TEMPLATE_TEXT), 'the moderation text is no longer visible').toBeHidden();
         });
     }
+
+    test('a reply censored after a regenerate, whose request carries no prompt, is restored live and saved under the prompt of the earlier send', async ({ page, settings, context }) => {
+        await pinSettings(settings);
+        const { sessionId } = await sendWithStubbedStream(page, firstAnswerBody());
+        const regenerateBodies = [];
+        // 在替身之後登記，優先於替身對 regenerate 的中止規則。
+        await page.route((url) => url.pathname === REGENERATE_PATH, (route) => {
+            regenerateBodies.push(route.request().postDataJSON());
+            return route.fulfill({ status: 200, contentType: 'text/event-stream; charset=utf-8', body: REGENERATE_SSE_TEXT });
+        });
+        const first = page.locator(DSSelectors.VIRTUAL_ITEM_KEY_SELECTOR).filter({ hasText: FIRST_ANSWER });
+        // 回覆工具列的第 2 個按鈕是「重新產生」（2026-12-07 實測：點擊後頁面送出 regenerate 請求）。
+        const regenerateButton = toolbarButtons(first).nth(1);
+        await expect(regenerateButton, 'DeepSeek renders the finished first reply with its toolbar (precondition)').toBeVisible({ timeout: 30_000 });
+        await regenerateButton.click();
+        await expect.poll(() => regenerateBodies.length, { message: 'clicking the second toolbar button sends one regenerate request (precondition)' }).toBe(1);
+        expect(regenerateBodies[0], 'the regenerate request replaces the first reply of this conversation (precondition)').toMatchObject({ chat_session_id: sessionId, child_message_id: REGENERATED_FROM_ID });
+        expect(regenerateBodies[0], 'the regenerate request carries no prompt (precondition)').not.toHaveProperty('prompt');
+
+        const item = page.locator(DSSelectors.VIRTUAL_ITEM_KEY_SELECTOR).filter({ hasText: REGENERATE_TEMPLATE_TEXT });
+        await expectCensoredToolbar(item);
+        const restored = item.locator('.restored-content');
+        await expect(restored, 'the answer the regenerated reply streamed before moderation is restored as the reply text').toContainText(REGENERATED_ANSWER);
+        const badgeText = (await restored.locator('.restored-badge').innerText()).trim();
+        expect(NORMAL_BADGES, 'the badge is the normal Content Restored badge').toContain(badgeText);
+        await expect(item.getByText(REGENERATE_TEMPLATE_TEXT), 'the moderation text is no longer visible').toBeHidden();
+
+        const key = `${sessionId}::${REGENERATED_REPLY_ID}`;
+        await expect.poll(async () => (await storedRecords(context))[key]?.prompt_key, { message: 'the record of the regenerated reply carries the prompt of the earlier send, which the regenerate request did not send' }).toEqual(expect.stringContaining(PROMPT));
+    });
 
     test('a stored record restores the censored reply of a kept chat after page load, matched by chat id and preceding prompt', async ({ page, settings, deepseekReplay }) => {
         const kept = shortestConversation(deepseekReplay);
