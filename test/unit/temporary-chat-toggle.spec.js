@@ -15,39 +15,19 @@ import '../../utils/storage-manager.js';
 import '../../utils/temporary-chat-constants.js';
 const DSSelectors = require('../../content/ds-selectors.js');
 import TemporaryChatToggle from '../../content/temporary-chat-toggle.js';
+import { installSettingsRoute } from '../helpers/temp-chat-scenario.js';
 
 const STORAGE_KEY = globalThis.DSS_TEMP_CHAT.DSS_TEMP_CHAT_STORAGE_KEY;
 const CHANGED_EVENT = globalThis.DSS_TEMP_CHAT.DSS_TEMP_CHAT_CHANGED_EVENT;
 const IS_ENABLED_KEY = StorageManager.KEYS.IS_ENABLED;
 const MSG = () => globalThis.DSS_SETTINGS_MSG;
 
-/** Backing store the fake settings route answers from; re-seeded per test. */
+/**
+ * Backing store the fake settings route answers from; re-seeded per test. See installSettingsRoute in test/helpers/temp-chat-scenario.js.
+ */
 let settingsStore = {};
 /** Fresh instances loaded by loadToggle(); disarmed after each test. */
 let loadedInstances = [];
-
-/**
- * Answer GET_SETTINGS / SET_SETTINGS out of settingsStore the way background
- * does. One implementation keyed on message.keys serves both readers: the
- * feature-toggle pipeline asks for ['isEnabled'], the flag module asks for
- * ['dss-temporary-chat-enabled'].
- */
-function installSettingsRoute() {
-    chrome.runtime.sendMessage = vi.fn(async (message) => {
-        if (message?.type === MSG().GET_SETTINGS) {
-            const values = {};
-            (message.keys || []).forEach((key) => {
-                if (key in settingsStore) values[key] = settingsStore[key];
-            });
-            return { ok: true, values };
-        }
-        if (message?.type === MSG().SET_SETTINGS) {
-            Object.assign(settingsStore, message.values);
-            return { ok: true };
-        }
-        return { ok: true, values: {} };
-    });
-}
 
 /** Fresh chrome.runtime.onMessage stub (same shape as the shared mock). */
 function createOnMessageStub() {
@@ -87,7 +67,7 @@ function flush() {
 async function loadToggle(values = {}) {
     settingsStore = { ...values };
     chrome.runtime.onMessage = createOnMessageStub();
-    installSettingsRoute();
+    installSettingsRoute(() => settingsStore);
     vi.resetModules();
     await import('../../content/temporary-chat-enabled-flag.js');
     await import('../../content/feature-toggle.js');
@@ -100,7 +80,7 @@ async function loadToggle(values = {}) {
 
 beforeEach(() => {
     settingsStore = {};
-    installSettingsRoute();
+    installSettingsRoute(() => settingsStore);
 });
 
 // Every loaded instance keeps a MutationObserver on document.body. Delivering an

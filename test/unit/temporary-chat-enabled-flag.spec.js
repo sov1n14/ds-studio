@@ -19,6 +19,7 @@ import '../../utils/message-constants.js';
 // matching temporary-chat-sidebar-hide.spec.js. The module reads
 // globalThis.DSS_TEMP_CHAT.DSS_TEMP_CHAT_STORAGE_KEY directly (no hardcoded fallback).
 import '../../utils/temporary-chat-constants.js';
+import { installSettingsRoute } from '../helpers/temp-chat-scenario.js';
 
 const ENABLED_KEY = globalThis.DSS_TEMP_CHAT.DSS_TEMP_CHAT_STORAGE_KEY;
 const MSG = () => globalThis.DSS_SETTINGS_MSG;
@@ -41,24 +42,6 @@ function createOnMessageStub() {
         callListeners: (...args) => [...listeners].forEach((fn) => fn(...args)),
         listenerCount: () => listeners.size,
     };
-}
-
-/** Answer GET_SETTINGS / SET_SETTINGS from `store`, the way background does. */
-function installSettingsRoute() {
-    chrome.runtime.sendMessage = vi.fn(async (message) => {
-        if (message?.type === MSG().GET_SETTINGS) {
-            const values = {};
-            (message.keys || []).forEach((key) => {
-                if (key in store) values[key] = store[key];
-            });
-            return { ok: true, values };
-        }
-        if (message?.type === MSG().SET_SETTINGS) {
-            Object.assign(store, message.values);
-            return { ok: true };
-        }
-        return { ok: true, values: {} };
-    });
 }
 
 /** Seed the value the settings route reports for the enabled key. */
@@ -93,7 +76,7 @@ describe('TemporaryChatEnabledFlag', () => {
         store = {};
         onMessage = createOnMessageStub();
         chrome.runtime.onMessage = onMessage;
-        installSettingsRoute();
+        installSettingsRoute(() => store);
     });
 
     describe('R1 - isEnabled() before any initialization', () => {
