@@ -119,7 +119,7 @@
             return this._renderTokens(tokens);
         },
 
-        // 圍欄規則（docs/spec/04-features.md，RESPONSE fragments）：行首（去除空白後）三個以上反引號或波浪號開啟區塊，其後為語言標籤；區塊只能由純粹以開啟字元組成、長度不短於開啟圍欄且不帶標籤的行結束
+        // 圍欄規則見 docs/spec/04-features.md（RESPONSE fragments）
         _isClosingFence(trimmedLine, openingFence) {
             if (!/^(`+|~+)$/.test(trimmedLine)) return false;
             return trimmedLine[0] === openingFence[0] && trimmedLine.length >= openingFence.length;
