@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { makePendingStoreMock } from '../helpers/pending-store-mock.js';
 import { setPathname } from '../helpers/set-pathname.js';
+import { installSettingsRoute } from '../helpers/temp-chat-scenario.js';
 
 global.TemporaryChatDeleteApi = {
     deleteChatSession: vi.fn().mockResolvedValue(true),
@@ -20,25 +21,7 @@ import TemporaryChatDelete from '../../content/temporary-chat-delete.js';
 const UUID_A = 'aaaa1111-bbbb-cccc-dddd-eeeeeeee0001';
 const UUID_B = 'bbbb2222-cccc-dddd-eeee-ffffffffffff';
 const UUID_KEY = globalThis.DSS_TEMP_CHAT.DSS_TEMP_CHAT_UUID_KEY;
-const MSG = () => globalThis.DSS_SETTINGS_MSG;
 let settingsStore = {};
-
-function installSettingsRoute() {
-    chrome.runtime.sendMessage = vi.fn(async (message) => {
-        if (message?.type === MSG().GET_SETTINGS) {
-            const values = {};
-            (message.keys || []).forEach((key) => {
-                if (key in settingsStore) values[key] = settingsStore[key];
-            });
-            return { ok: true, values };
-        }
-        if (message?.type === MSG().SET_SETTINGS) {
-            Object.assign(settingsStore, message.values);
-            return { ok: true };
-        }
-        return { ok: true, values: {} };
-    });
-}
 
 function resetState() {
     Object.assign(TemporaryChatDelete.state, {
@@ -89,7 +72,7 @@ beforeEach(() => {
     resetState();
     sessionStorage.clear();
     settingsStore = {};
-    installSettingsRoute();
+    installSettingsRoute(() => settingsStore);
     setPathname('/');
     global.TemporaryChatDeleteApi.deleteChatSession.mockClear();
     global.TemporaryChatDeleteApi.deleteChatSession.mockResolvedValue(true);

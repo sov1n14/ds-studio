@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { makePendingStoreMock } from '../helpers/pending-store-mock.js';
 import { setPathname } from '../helpers/set-pathname.js';
+import { installSettingsRoute } from '../helpers/temp-chat-scenario.js';
 
 global.TemporaryChatDeleteApi = {
     deleteChatSession: vi.fn().mockResolvedValue(true),
@@ -18,26 +19,8 @@ import '../../utils/temporary-chat-constants.js';
 import TemporaryChatDelete from '../../content/temporary-chat-delete.js';
 
 const UUID = 'a1b2c3d4-e5f6-a7b8-c9d0-e1f2a3b4c5d6';
-const MSG = () => globalThis.DSS_SETTINGS_MSG;
 
 let settingsStore = {};
-
-function installSettingsRoute() {
-    chrome.runtime.sendMessage = vi.fn(async (message) => {
-        if (message?.type === MSG().GET_SETTINGS) {
-            const values = {};
-            (message.keys || []).forEach((key) => {
-                if (key in settingsStore) values[key] = settingsStore[key];
-            });
-            return { ok: true, values };
-        }
-        if (message?.type === MSG().SET_SETTINGS) {
-            Object.assign(settingsStore, message.values);
-            return { ok: true };
-        }
-        return { ok: true, values: {} };
-    });
-}
 
 function resetState() {
     Object.assign(TemporaryChatDelete.state, {
@@ -77,7 +60,7 @@ describe('handleNavigationEvent: relative destination URL', () => {
     beforeEach(() => {
         resetState();
         settingsStore = {};
-        installSettingsRoute();
+        installSettingsRoute(() => settingsStore);
         // Current page is NOT a tracked conversation, so the "leaving tracked" branch is skipped
         setPathname('/');
         // UUID is the matched temporary session, so the marking branch is reached
@@ -112,7 +95,7 @@ describe('handleNavigationEvent: empty or missing destination URL', () => {
     beforeEach(() => {
         resetState();
         settingsStore = {};
-        installSettingsRoute();
+        installSettingsRoute(() => settingsStore);
         // Current page is NOT a tracked conversation, so control reaches the marking branch
         setPathname('/');
         matchOnHomepage(UUID);

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { makePendingStoreMock } from '../helpers/pending-store-mock.js';
 import { setPathname } from '../helpers/set-pathname.js';
 import { unloadHandOffs, unloadHandOff } from '../helpers/tab-unload-handoff.js';
+import { installSettingsRoute } from '../helpers/temp-chat-scenario.js';
 
 // chrome.* comes from the shared mock in test/setup/vitest.setup.js (real in-memory
 // chrome.storage.local + a fan-in storage.onChanged), and the three
@@ -33,38 +34,17 @@ function makeNavigateEvent({ destinationUrl, navigationType = 'push' }) {
     };
 }
 
-const MSG = () => globalThis.DSS_SETTINGS_MSG;
-
-/** Backing store the fake settings route answers from; re-seeded per test. */
-let settingsStore = {};
-
 /**
- * Answer GET_SETTINGS / SET_SETTINGS out of settingsStore the way background
- * does. The enabled flag reaches this module through TemporaryChatEnabledFlag,
- * which asks background for its value instead of reading chrome.storage.
+ * Backing store the fake settings route answers from; re-seeded per test.
+ * installSettingsRoute answers GET_SETTINGS / SET_SETTINGS out of it the way background does. The enabled flag reaches this module through TemporaryChatEnabledFlag, which asks background for its value instead of reading chrome.storage.
  */
-function installSettingsRoute() {
-    chrome.runtime.sendMessage = vi.fn(async (message) => {
-        if (message?.type === MSG().GET_SETTINGS) {
-            const values = {};
-            (message.keys || []).forEach((key) => {
-                if (key in settingsStore) values[key] = settingsStore[key];
-            });
-            return { ok: true, values };
-        }
-        if (message?.type === MSG().SET_SETTINGS) {
-            Object.assign(settingsStore, message.values);
-            return { ok: true };
-        }
-        return { ok: true, values: {} };
-    });
-}
+let settingsStore = {};
 
 // Clear all TemporaryChatPendingStore mock call history before every test in this file.
 beforeEach(() => {
     Object.values(global.TemporaryChatPendingStore).forEach((fn) => fn.mockClear());
     settingsStore = {};
-    installSettingsRoute();
+    installSettingsRoute(() => settingsStore);
 });
 
 // A DSS_SETTINGS_CHANGED broadcast for the enabled key makes the flag module's
