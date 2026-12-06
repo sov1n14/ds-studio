@@ -13,6 +13,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
+import { installBackground, trackedUuids, createScenarioClock } from '../helpers/temp-chat-scenario.js';
 import { bootDeepSeekPage, AUTH_TOKEN } from '../helpers/deepseek-page-harness.js';
 import '../../utils/deepseek-api.js';
 import RealDeleteApi from '../../content/temporary-chat-delete-api.js';
@@ -28,34 +29,12 @@ let instance;
 let page;
 let windowListeners;
 let savedFlag;
-let clockMs;
-
-function installBackground() {
-    chrome.runtime.sendMessage = vi.fn(async (message) => {
-        if (message?.type === globalThis.DSS_SETTINGS_MSG.GET_SETTINGS) {
-            const values = {};
-            (message.keys || []).forEach((key) => {
-                if (key in settingsStore) values[key] = settingsStore[key];
-            });
-            return { ok: true, values };
-        }
-        return { ok: true };
-    });
-}
-
-/** Every uuid the content side asked the service worker to track for deletion, in order. */
-function trackedUuids() {
-    return chrome.runtime.sendMessage.mock.calls.map(([message]) => message).filter((message) => message?.type === T().DSS_MSG_TRACK_FOR_DELETION).map((message) => message.uuid);
-}
+const clock = createScenarioClock();
+const { at } = clock;
 
 /** DSS_SET_LAST_AUTH_TOKEN messages sent to the service worker, from runtime-message call index fromCall on. */
 function tokenRelays(fromCall = 0) {
     return chrome.runtime.sendMessage.mock.calls.slice(fromCall).map(([message]) => message).filter((message) => message?.type === 'DSS_SET_LAST_AUTH_TOKEN');
-}
-
-async function at(ms) {
-    await vi.advanceTimersByTimeAsync(ms - clockMs);
-    clockMs = ms;
 }
 
 /** The user flips the in-page switch (content/temporary-chat-toggle.js dispatches this event). */
@@ -119,10 +98,10 @@ async function firstSendInU(startMs) {
 
 beforeEach(() => {
     vi.useFakeTimers();
-    clockMs = 0;
+    clock.reset();
     settingsStore = {};
     sessionStorage.clear();
-    installBackground();
+    installBackground(() => settingsStore);
     window.navigation = new EventTarget();
     globalThis.fetch = vi.fn().mockResolvedValue({ ok: true });
     vi.spyOn(console, 'warn').mockImplementation(() => {});

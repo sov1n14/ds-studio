@@ -14,12 +14,11 @@ import vm from 'vm';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import { StorageManager, TARGETS, createPermissionWorld, loadPermissionIntentRoutes, settle, readGatedSettings } from '../helpers/permission-intent-harness.js';
 import { evalPopupScript } from '../helpers/popup-script-loader.js';
+import { forwardStrykerNamespace } from '../helpers/stryker-namespace.js';
 
 // repo 相對路徑字面值：限定範圍突變測試靠它選取本 spec
 const ROUTES_FILE = 'background/permission-intent-routes.js';
 const REPO_ROOT = path.resolve(__dirname, '../..');
-// @stryker-mutator/api INSTRUMENTER_CONSTANTS.NAMESPACE
-const STRYKER_NAMESPACE = '__stryker__';
 
 // 取自真實 StorageManager 的成員，worker 內的 StorageManager 與 utils/storage-manager.js 同源，不會脫鉤
 const { PERMISSION_INTENTS, PERMISSION_INTENT_PERMISSIONS, PERMISSION_KINDS, buildHasPermissionOfKind } = StorageManager;
@@ -38,8 +37,7 @@ function loadRoutesInWorker(deps) {
         console: { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
         ...deps,
     };
-    // vm context 有自己的 globalThis：Stryker 執行中時轉交同一個命名空間物件，worker 內才看得到啟用中的變異體
-    if (globalThis[STRYKER_NAMESPACE]) ctx[STRYKER_NAMESPACE] = globalThis[STRYKER_NAMESPACE];
+    forwardStrykerNamespace(ctx);
     vm.createContext(ctx);
     const file = path.join(REPO_ROOT, ROUTES_FILE);
     vm.runInContext(fs.readFileSync(file, 'utf-8'), ctx, { filename: file });

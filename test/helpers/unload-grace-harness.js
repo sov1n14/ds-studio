@@ -14,13 +14,12 @@ import vm from 'vm';
 import { vi } from 'vitest';
 import { InMemoryStorageMock } from '../fixtures/chrome-storage-mock.js';
 import { installFakeTabs } from './fake-chrome-tabs.js';
+import { forwardStrykerNamespace } from './stryker-namespace.js';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const BACKGROUND_DIR = path.join(REPO_ROOT, 'background');
 const SERVICE_WORKER_FILE = 'background/service-worker.js'; // repo 相對路徑字面值：限定範圍突變測試靠 test/ 內檔案出現它，才會選取載入真實 worker 的 spec
 const EXTENSION_ID = 'test-extension-id';
-// @stryker-mutator/api INSTRUMENTER_CONSTANTS.NAMESPACE：插樁程式碼與 vitest-runner 共用的全域命名空間
-const STRYKER_NAMESPACE = '__stryker__';
 export const START = 1700000000000;
 export const ORIGIN = 'https://chat.deepseek.com';
 export const chatUrl = (uuid) => ORIGIN + '/a/chat/s/' + uuid;
@@ -120,8 +119,7 @@ export function bootWorker(world) {
         queueMicrotask, structuredClone, crypto, URL, URLSearchParams, AbortController, AbortSignal, TextEncoder, TextDecoder,
         __dssNow: () => c.now(),
     };
-    // Stryker 的變異切換與覆蓋記錄都讀寫插樁程式碼所在 realm 的 globalThis.__stryker__（instrumenter 預設命名空間）；vm context 有自己的 globalThis，不轉交時 worker 內永遠看不到啟用中的變異體，覆蓋也記不回測試執行器。有值（Stryker 執行中）才轉交同一個物件，一般 vitest 執行不受影響。
-    if (globalThis[STRYKER_NAMESPACE]) ctx[STRYKER_NAMESPACE] = globalThis[STRYKER_NAMESPACE];
+    forwardStrykerNamespace(ctx);
     vm.createContext(ctx);
     ctx.self = vm.runInContext('globalThis', ctx);
     vm.runInContext('Date.now = function () { return __dssNow(); };', ctx);

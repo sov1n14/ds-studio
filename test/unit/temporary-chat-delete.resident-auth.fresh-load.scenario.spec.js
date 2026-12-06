@@ -9,6 +9,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setPathname } from '../helpers/set-pathname.js';
+import { installBackground, createScenarioClock } from '../helpers/temp-chat-scenario.js';
 import { bootDeepSeekPage, AUTH_TOKEN } from '../helpers/deepseek-page-harness.js';
 import { unloadHandOffs, unloadHandOff } from '../helpers/tab-unload-handoff.js';
 import '../../utils/deepseek-api.js';
@@ -27,20 +28,8 @@ let instance;
 let page;
 let windowListeners;
 let savedFlag;
-let clockMs;
-
-function installBackground() {
-    chrome.runtime.sendMessage = vi.fn(async (message) => {
-        if (message?.type === globalThis.DSS_SETTINGS_MSG.GET_SETTINGS) {
-            const values = {};
-            (message.keys || []).forEach((key) => {
-                if (key in settingsStore) values[key] = settingsStore[key];
-            });
-            return { ok: true, values };
-        }
-        return { ok: true };
-    });
-}
+const clock = createScenarioClock();
+const { at } = clock;
 
 /** DSS_SET_LAST_AUTH_TOKEN messages sent to the service worker, from runtime-message call index fromCall on. */
 function tokenRelays(fromCall = 0) {
@@ -53,11 +42,6 @@ function deleteFetchesFor(uuid) {
         .filter(([url]) => String(url).includes('/api/v0/chat_session/delete'))
         .filter(([, init]) => JSON.parse(init.body).chat_session_id === uuid)
         .map(([, init]) => ({ keepalive: init.keepalive, authorization: init.headers?.authorization }));
-}
-
-async function at(ms) {
-    await vi.advanceTimersByTimeAsync(ms - clockMs);
-    clockMs = ms;
 }
 
 /** The user flips the in-page switch (content/temporary-chat-toggle.js dispatches this event). */
@@ -90,10 +74,10 @@ async function loadHomepageWithPageToken(isSwitchOn) {
 }
 
 beforeEach(() => {
-    clockMs = 0;
+    clock.reset();
     settingsStore = {};
     sessionStorage.clear();
-    installBackground();
+    installBackground(() => settingsStore);
     window.navigation = new EventTarget();
     fetchMock = vi.fn().mockResolvedValue({ ok: true });
     globalThis.fetch = fetchMock;

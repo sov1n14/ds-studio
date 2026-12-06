@@ -13,6 +13,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
+import { forwardStrykerNamespace } from '../helpers/stryker-namespace.js';
 
 const { openSingletonWindow } = await import('../../utils/window-control.js');
 
@@ -297,8 +298,7 @@ describe('openSingletonWindow: flush channel (utils/editor-flush-channel.js) loo
     it('browser classic-script runtime (no require, as popup.html loads it), channel not loaded: the call rejects with an error naming DSSEditorFlushChannel', async () => {
         // Run the real file as a classic script in a context without require or module, the way popup.html loads it.
         const context = vm.createContext({ chrome, console, setTimeout, clearTimeout, DSS_EDITOR_WINDOW: EDITOR_CONSTANTS });
-        // Share the mutation-testing namespace (absent in a normal run) so an instrumented copy of the file sees the active mutant.
-        Object.defineProperty(context, '__stryker__', { get: () => globalThis.__stryker__, set: () => {}, configurable: true });
+        forwardStrykerNamespace(context);
         vm.runInContext(readFileSync(WINDOW_CONTROL_PATH, 'utf8'), context, { filename: WINDOW_CONTROL_PATH });
         expect(typeof context.DSSWindowControl?.openSingletonWindow, 'the classic script published DSSWindowControl').toBe('function');
 
