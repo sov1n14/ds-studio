@@ -37,18 +37,18 @@ function resolvedProtocol(value) {
     }
 }
 
-function dangerousUrlSinks(host) {
+function urlSinks(host) {
     return allElements(host).flatMap((el) => ['href', 'src']
         .filter((name) => el.hasAttribute(name))
-        .map((name) => ({ tag: el.tagName.toLowerCase(), name, value: el.getAttribute(name), protocol: resolvedProtocol(el.getAttribute(name)) }))
-        .filter((sink) => DANGEROUS_PROTOCOLS.includes(sink.protocol)));
+        .map((name) => ({ tag: el.tagName.toLowerCase(), name, value: el.getAttribute(name), protocol: resolvedProtocol(el.getAttribute(name)) })));
+}
+
+function dangerousUrlSinks(host) {
+    return urlSinks(host).filter((sink) => DANGEROUS_PROTOCOLS.includes(sink.protocol));
 }
 
 function disallowedUrlSinks(host) {
-    return allElements(host).flatMap((el) => ['href', 'src']
-        .filter((name) => el.hasAttribute(name))
-        .map((name) => ({ tag: el.tagName.toLowerCase(), name, value: el.getAttribute(name), protocol: resolvedProtocol(el.getAttribute(name)) }))
-        .filter((sink) => !ALLOWED_PROTOCOLS.includes(sink.protocol)));
+    return urlSinks(host).filter((sink) => !ALLOWED_PROTOCOLS.includes(sink.protocol));
 }
 
 function render(markdown) {
