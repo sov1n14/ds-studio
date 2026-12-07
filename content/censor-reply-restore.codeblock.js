@@ -6,6 +6,10 @@
 (function (root) {
     'use strict';
 
+    // 共用 DOM 選擇器常數（瀏覽器：由 content/ds-selectors.js 於前載入設定 window.DSstudio；Node.js 測試：直接 require）
+    const selectors = (globalThis).DSstudio?.Selectors ||
+        (typeof require !== 'undefined' ? require('./ds-selectors.js') : {});
+
     // DeepSeek 原生副檔名對照表（main.96803cb282.js 模組 30928 的表 `l`），查詢時只看自有屬性
     const EXTENSION_BY_LANGUAGE = Object.freeze({
         javascript: 'js', typescript: 'ts', javascriptreact: 'jsx', typescriptreact: 'tsx', html: 'html', css: 'css',
@@ -22,11 +26,20 @@
     const FALLBACK_EXTENSION = 'txt';
     const HASHED_CODE_UNIT_LIMIT = 2000;
     const SHORT_HASH_LENGTH = 6;
+    // 複製節流期間，也是原生複製按鈕複製後顯示勾勾圖示的時間（匯出給 codeblock.actions.js 作圖示計時）
     const COPY_GUARD_MS = 1000;
     const BUTTON_TEXT_MIN_SPARE_WIDTH = 100;
     const ZH_CN_BODY_CLASS = 'zh_CN';
     const LABELS_ZH_CN = Object.freeze({ copy: '复制', download: '下载' });
     const LABELS_EN = Object.freeze({ copy: 'Copy', download: 'Download' });
+
+    // 復原區塊的自有標記名稱（唯一定義處；codeblock.actions.js 由 bundle.markup 讀取，censor-reply-restore.css 的選擇器逐字重複，無法匯入）
+    const ACTION_ATTR = 'data-dss-code-action';
+    const COPY_ACTION = 'copy';
+    const DOWNLOAD_ACTION = 'download';
+    const INFO_ATTR = 'data-dss-code-info';
+    const BUTTON_ICON_CLASS = 'ds-button__icon';
+    const BUTTON_TEXT_CLASS = 'code-info-button-text';
 
     // 原生按鈕的 ds-button 類別（省略 DeepSeek 的雜湊類別）
     const BUTTON_CLASS = 'ds-button ds-button--borderlessNeutral ds-button--borderless ds-button--capsule ds-button--xs ds-button--icon-relative-m ds-button--min-width';
@@ -63,11 +76,11 @@
     }
 
     function buildButtonHtml(action, iconPath, label) {
-        return `<div role="button" class="${BUTTON_CLASS}" tabindex="0" data-dss-code-action="${action}">`
+        return `<div role="button" class="${BUTTON_CLASS}" tabindex="0" ${ACTION_ATTR}="${action}">`
             + '<div class="ds-button__background"></div>'
-            + '<div class="ds-button__icon"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">'
+            + `<div class="${BUTTON_ICON_CLASS}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">`
             + `<path d="${iconPath}" fill="currentColor"></path></svg></div>`
-            + `<span class="ds-button__content"><span class="code-info-button-text">${escapeHtml(label)}</span></span>`
+            + `<span class="ds-button__content"><span class="${BUTTON_TEXT_CLASS}">${escapeHtml(label)}</span></span>`
             + '</div>';
     }
 
@@ -78,13 +91,13 @@
     function buildCodeBlockHtml(options) {
         const { code, info, dark, labels } = options;
         const themeClass = dark ? 'md-code-block-dark' : 'md-code-block-light';
-        // data-dss-code-info 保存原始第一個詞（無則空字串），供下載檔名使用；標籤無法區分空 info 與字面 "text"
-        return `<div class="md-code-block ${themeClass}" data-dss-restored-code="" data-dss-code-info="${escapeHtml(firstWord(info))}">`
+        // INFO_ATTR 保存原始第一個詞（無則空字串），供下載檔名使用；標籤無法區分空 info 與字面 "text"
+        return `<div class="md-code-block ${themeClass}" ${selectors.RESTORED_CODE_BLOCK_ATTR}="" ${INFO_ATTR}="${escapeHtml(firstWord(info))}">`
             + '<div class="md-code-block-banner-wrap"><div class="md-code-block-banner md-code-block-banner-lite"><div>'
             + `<div><span>${escapeHtml(labelFromInfo(info))}</span></div>`
             + '<div><div>'
-            + buildButtonHtml('copy', COPY_ICON_PATH, labels.copy)
-            + buildButtonHtml('download', DOWNLOAD_ICON_PATH, labels.download)
+            + buildButtonHtml(COPY_ACTION, COPY_ICON_PATH, labels.copy)
+            + buildButtonHtml(DOWNLOAD_ACTION, DOWNLOAD_ICON_PATH, labels.download)
             + '</div></div></div></div></div>'
             // 程式碼包在 span 內，避免 HTML 解析器吃掉 <pre> 後的第一個換行
             + `<pre><span>${escapeHtml(code)}</span></pre>`
@@ -149,6 +162,8 @@
         downloadFilename,
         acceptCopyClick,
         showButtonText,
+        COPY_GUARD_MS,
+        markup: Object.freeze({ ACTION_ATTR, COPY_ACTION, INFO_ATTR, BUTTON_ICON_CLASS, BUTTON_TEXT_CLASS }),
     };
 
     root.__DS_CensorReplyRestore_codeblock = bundle;

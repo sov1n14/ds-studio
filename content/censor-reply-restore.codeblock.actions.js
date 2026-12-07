@@ -12,22 +12,23 @@
         // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: 等價變異 — 載入順序守衛：manifest 先載入 content/ds-selectors.js，DSstudio.Selectors 必定存在，右側 require 後備不會執行
         (typeof require !== 'undefined' ? require('./ds-selectors.js') : {});
 
-    // 以下皆為 content/censor-reply-restore.codeblock.js 產生的標記（擴充功能自身注入，選擇器留在本檔）
-    const CODE_ACTION_ATTR = 'data-dss-code-action';
+    // 以下標記名稱皆由 content/censor-reply-restore.codeblock.js 的 bundle.markup 定義（擴充功能自身注入，選擇器留在本檔）
+    const codeMarkup = codeBlockBundle().markup;
+    const CODE_ACTION_ATTR = codeMarkup.ACTION_ATTR;
     const CODE_ACTION_SELECTOR = '[' + CODE_ACTION_ATTR +
         // Stryker disable next-line StringLiteral: 等價變異 — 瀏覽器與 jsdom 的選擇器解析都容忍缺少的右中括號，closest() 結果相同
         ']';
-    const COPY_ACTION = 'copy';
-    const CODE_INFO_ATTR = 'data-dss-code-info'; // 區塊根節點上原始 info 的第一個詞（空 info 為空字串）
+    const COPY_ACTION = codeMarkup.COPY_ACTION;
+    const CODE_INFO_ATTR = codeMarkup.INFO_ATTR; // 區塊根節點上原始 info 的第一個詞（空 info 為空字串）
     const DOWNLOAD_MIME = 'application/octet-stream'; // 原生下載按鈕的 Blob 類型（DeepSeek 存檔函式的預設值）
-    const BUTTON_TEXT_SELECTOR = '.code-info-button-text';
-    const BUTTON_ICON_PATH_SELECTOR = '.ds-button__icon path';
+    const BUTTON_TEXT_SELECTOR = '.' + codeMarkup.BUTTON_TEXT_CLASS;
+    const BUTTON_ICON_PATH_SELECTOR = '.' + codeMarkup.BUTTON_ICON_CLASS + ' path';
     // 標題列的外層格子：第一個子層為語言標籤格，第二個為按鈕格
     const BANNER_ROW_SELECTOR = selectors.RESTORED_CODE_BLOCK_SELECTOR + ' ' + selectors.CODE_BLOCK_BANNER_SELECTOR + ' > div';
     const ENTER_KEY = 'Enter';
 
-    // 原生複製按鈕（main.96803cb282.js 元件 cR）複製後顯示勾勾圖示的時間
-    const COPIED_ICON_MS = 1000;
+    // 原生複製按鈕（main.96803cb282.js 元件 cR）複製後顯示勾勾圖示的時間，與複製節流期間同一個值
+    const COPIED_ICON_MS = codeBlockBundle().COPY_GUARD_MS;
     // 勾勾圖示路徑逐字取自原生圖示 on.rB（main.96803cb282.js，HAR tools/recordings/deepseek-2026-11-23.har 第 16 筆）
     const CHECK_ICON_PATH = 'M15.0498 3.92579L8.49512 12.3818C8.25774 12.6881 8.04517 12.9645 7.84668 13.1689C7.63957 13.3823 7.38732 13.5841 7.04492 13.6719C6.86373 13.7183 6.6757 13.7346 6.48926 13.7197C6.13666 13.6915 5.8528 13.5355 5.6123 13.3604C5.38201 13.1926 5.12573 12.9567 4.83984 12.6953L1.03125 9.21289L1.96875 8.1875L5.77734 11.6699C6.08684 11.9529 6.27773 12.1249 6.43066 12.2363C6.50183 12.2882 6.54699 12.3135 6.57324 12.3252C6.58525 12.3305 6.59269 12.3322 6.5957 12.333C6.59802 12.3336 6.59961 12.334 6.59961 12.334C6.63317 12.3367 6.66758 12.3335 6.7002 12.3252C6.7002 12.3252 6.70211 12.3251 6.7041 12.3242C6.70698 12.3229 6.71348 12.319 6.72461 12.3115C6.74849 12.2956 6.78843 12.2642 6.84961 12.2012C6.98138 12.0654 7.13957 11.8628 7.39648 11.5313L13.9502 3.07422L15.0498 3.92579Z';
 

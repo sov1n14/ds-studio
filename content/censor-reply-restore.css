@@ -16,7 +16,8 @@ html[data-theme="dark"] .restored-badge {
 .dss-censored-hidden {
     display: none !important;
 }
-/* 復原回覆程式碼區塊的標題列：原生以雜湊 class 排版，此處以 data-dss-restored-code 為範圍、依結構選取無 class 的格子 */
+/* 復原回覆程式碼區塊的標題列：原生以雜湊 class 排版，此處以 data-dss-restored-code 為範圍、依結構選取無 class 的格子。
+   CSS 無法匯入 JS 常數，以下選擇器逐字重複標記名稱：data-dss-restored-code 定義於 content/ds-selectors.js 的 RESTORED_CODE_BLOCK_ATTR，data-dss-code-action 定義於 content/censor-reply-restore.codeblock.js 的 ACTION_ATTR。 */
 [data-dss-restored-code] .md-code-block-banner > div {
     display: flex;
     justify-content: space-between;
