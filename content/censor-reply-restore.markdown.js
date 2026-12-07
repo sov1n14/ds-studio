@@ -26,6 +26,21 @@
     // Stryker disable next-line BlockStatement,CallExpression: 等價變異 — 只在載入順序錯誤時被呼叫：渲染發生時相依檔已載入，Node.js 測試以 require 補上
     function missingDependency(message) { throw new Error(message); }
 
+    const SAFE_LINK_SCHEMES = new Set(['http', 'https', 'mailto']);
+
+    /** 還原回覆是模型輸出，連結網址屬不可信文字：只允許 SAFE_LINK_SCHEMES 與沒有 scheme 的相對網址。依 WHATWG URL 解析規則讀出瀏覽器會採用的 scheme：去除開頭的 C0 控制字元與空白、移除所有 tab 與換行，再不分大小寫讀取。傳入 _escapeHtml 跳脫後的網址即可：跳脫只把 &、<、> 換成以 & 開頭的實體，三者都不是 scheme 字元，第一個冒號前是否構成 scheme 與瀏覽器解碼後的網址相同；結尾字元也不影響 scheme，故不必去除。 */
+    function isAllowedLinkUrl(url) {
+        const schemeMatch = url.replace(/^[\u0000-\u0020]+/, '').replace(/[\t\n\r]/g, '').match(/^([a-z][a-z0-9+.-]*):/i);
+        if (!schemeMatch) return true;
+        return SAFE_LINK_SCHEMES.has(schemeMatch[1].toLowerCase());
+    }
+
+    /** 以已跳脫的連結文字與網址組出 HTML：允許的網址輸出 <a>，雙引號跳脫為 &quot; 使網址無法離開 href 屬性；其餘只保留連結文字。 */
+    function renderLink(_match, escapedLabel, escapedUrl) {
+        if (!isAllowedLinkUrl(escapedUrl)) return `<span>${escapedLabel}</span>`;
+        return `<a href="${escapedUrl.replace(/"/g, '&quot;')}" target="_blank" rel="noreferrer"><span>${escapedLabel}</span></a>`;
+    }
+
     /**
      * 依目前頁面組出程式碼區塊 HTML：主題取 body 的深色 class，按鈕文字跟隨 DeepSeek 介面語系；沒有 document（Node.js）時為淺色、英文。
      * @param {string} code
@@ -48,7 +63,7 @@
 
         _renderInline(text) {
             let result = this._escapeHtml(text)
-                .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer"><span>$1</span></a>')
+                .replace(/\[([^\]]+)\]\(([^)]+)\)/g, renderLink)
                 .replace(/`([^`]+)`/g, '<code>$1</code>')
                 .replace(/\*\*([^*]+)\*\*/g, '<strong><span>$1</span></strong>')
                 .replace(/\*([^*]+)\*/g, '<em><span>$1</span></em>');
