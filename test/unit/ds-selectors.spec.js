@@ -43,8 +43,8 @@ function hasBalancedBrackets(selector) {
 }
 
 describe('DSSelectors — export shape', () => {
-    it('exports exactly 97 keys (guards accidental export removal)', () => {
-        expect(Object.keys(S)).toHaveLength(97);
+    it('exports exactly 100 keys (guards accidental export removal)', () => {
+        expect(Object.keys(S)).toHaveLength(100);
     });
     it('does not export the rejected websearch hash classes (docs/spec/03-ui-adjustments.md §22 Web Search)', () => {
         expect(S).not.toHaveProperty('WEBSEARCH_TOGGLE_CLASS');

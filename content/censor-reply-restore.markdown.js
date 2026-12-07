@@ -5,6 +5,41 @@
 (function (root) {
     'use strict';
 
+    // 共用 DOM 選擇器常數（瀏覽器：由 content/ds-selectors.js 於前載入設定 window.DSstudio；Node.js 測試：直接 require）
+    const selectors = (globalThis).DSstudio?.Selectors ||
+        (typeof require !== 'undefined' ? require('./ds-selectors.js') : {});
+
+    /**
+     * 程式碼區塊純邏輯 bundle：manifest 中載入於本檔之後，故於呼叫時才取得（瀏覽器：全域；Node.js 測試：直接 require）。
+     * @returns {Object}
+     */
+    function codeBlockBundle() {
+        return root.__DS_CensorReplyRestore_codeblock || ((
+                // Stryker disable next-line ConditionalExpression,StringLiteral: 等價變異 — 守衛為真的替換只在沒有 require 的環境（載入順序錯誤的瀏覽器）才有差異，測試環境必有 require；typeof 永不回傳空字串
+                typeof require !== 'undefined'
+            ) && require('./censor-reply-restore.codeblock.js')) ||
+            // Stryker disable next-line StringLiteral: 等價變異 — 缺件訊息只在載入順序錯誤時拋出，不會執行
+            missingDependency('censor-reply-restore.markdown.js 需要 content/censor-reply-restore.codeblock.js 載入後才能渲染程式碼區塊');
+    }
+
+    /** 缺少載入順序相依檔時拋錯。 */
+    // Stryker disable next-line BlockStatement,CallExpression: 等價變異 — 只在載入順序錯誤時被呼叫：渲染發生時相依檔已載入，Node.js 測試以 require 補上
+    function missingDependency(message) { throw new Error(message); }
+
+    /**
+     * 依目前頁面組出程式碼區塊 HTML：主題取 body 的深色 class，按鈕文字跟隨 DeepSeek 介面語系；沒有 document（Node.js）時為淺色、英文。
+     * @param {string} code
+     * @param {string} info - 圍欄 info string
+     * @returns {string}
+     */
+    function renderCodeBlock(code, info) {
+        const { buildCodeBlockHtml, buttonLabels } = codeBlockBundle();
+        // Stryker disable next-line OptionalChaining: 等價變異 — 環境守衛：content script 必定有 document.body，只有無 DOM 的 Node.js 會得到 undefined
+        const bodyClassList = globalThis.document?.body?.classList;
+        const isDark = !!bodyClassList && bodyClassList.contains(selectors.BODY_DARK_THEME_CLASS);
+        return buildCodeBlockHtml({ code, info, dark: isDark, labels: buttonLabels(bodyClassList) });
+    }
+
     const bundle = {
 
         // ────────────────────────────────────────────
@@ -38,7 +73,6 @@
                     const lang = trimmed.slice(openingFence.length).trim();
                     const codeLines = [];
                     i++;
-                    // Stryker disable next-line BlockStatement: 等價變異 — 清空迴圈主體會讓 i 永不前進，形成同步無窮迴圈，只能被判為 Timeout，無法以測試 Killed
                     while (i < lines.length && !this._isClosingFence(lines[i].trim(), openingFence)) {
                         codeLines.push(lines[i]);
                         i++;
@@ -156,11 +190,7 @@
                         html += '</ol>\n';
                         break;
                     case 'code':
-                        html += '<div class="md-code-block md-code-block-dark">';
-                        if (t.lang) {
-                            html += `<div class="md-code-block-header"><span class="md-code-lang">${this._escapeHtml(t.lang)}</span></div>`;
-                        }
-                        html += `<pre><span>${this._escapeHtml(t.code)}</span></pre></div>\n`;
+                        html += renderCodeBlock(t.code, t.lang) + '\n';
                         break;
                     case 'table':
                         html += this._renderTable(t.rows);

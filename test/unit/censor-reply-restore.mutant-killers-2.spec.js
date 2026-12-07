@@ -9,6 +9,7 @@ import CensorReplyRestore from '../../content/censor-reply-restore.js';
 import { resetCensorReplyRestore, buildChatPair } from '../helpers/censor-reply-restore-fixtures.js';
 import DSSelectors from '../../content/ds-selectors.js';
 import { loadThinkMessage, loadMessagesWithoutThinkBlock, thinkParts } from '../helpers/think-block-fixtures.js';
+import { readCodeBlocks } from '../helpers/restored-code-block.js';
 const KeyToMessageIdMap = require('../../content/censor-reply-restore.keymap.js');
 
 const CRR = CensorReplyRestore;
@@ -499,7 +500,7 @@ describe('markdown: _renderMarkdown()', () => {
         expect(texts(render('  # Title'), 'h1')).toEqual(['Title']);
     });
     it('trims the code fence language label', () => {
-        expect(texts(render('``` python\nprint(1)\n```'), '.md-code-lang')).toEqual(['python']);
+        expect(readCodeBlocks(render('``` python\nprint(1)\n```')).map((b) => b.label)).toEqual(['python']);
     });
     it('renders an unterminated code fence to the end of input', () => {
         expect(texts(render('```\ncode line'), 'pre')).toEqual(['code line']);

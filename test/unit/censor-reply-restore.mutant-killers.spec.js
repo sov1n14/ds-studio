@@ -9,6 +9,7 @@ import CensorReplyRestore from '../../content/censor-reply-restore.js';
 import { resetCensorReplyRestore, buildChatPair } from '../helpers/censor-reply-restore-fixtures.js';
 import DSSelectors from '../../content/ds-selectors.js';
 import { loadThinkMessage, thinkParts } from '../helpers/think-block-fixtures.js';
+import { readCodeBlocks } from '../helpers/restored-code-block.js';
 const KeyToMessageIdMap = require('../../content/censor-reply-restore.keymap.js');
 const markdownBundle = require('../../content/censor-reply-restore.markdown.js');
 
@@ -996,10 +997,8 @@ describe('markdown.js mutant killers', () => {
         });
 
         it('code block with language', () => {
-            const r = CensorReplyRestore._renderMarkdown('```js\nconst x = 1;\n```');
-            expect(r).toContain('md-code-block');
-            expect(r).toContain('md-code-lang');
-            expect(r).toContain('js');
+            const blocks = readCodeBlocks(CensorReplyRestore._renderMarkdown('```js\nconst x = 1;\n```'));
+            expect(blocks.map(({ label, code }) => ({ label, code }))).toEqual([{ label: 'js', code: 'const x = 1;' }]);
         });
         it('code block without language', () => {
             const r = CensorReplyRestore._renderMarkdown('```\ncode here\n```');

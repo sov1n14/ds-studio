@@ -2,17 +2,7 @@
  * DS studio — Censor Reply Restore (Entry)
  * 攔截 XHR SSE 回應、偵測 DOM 審查，並將原始模型回覆重新注入頁面。
  *
- * 載入順序（manifest.json 中 bundle 必須先於 entry）：
- *   1. censor-reply-restore.keymap.js      → globalThis.__DS_CensorKeyToMessageIdMap
- *   2. censor-reply-restore.markdown.js    → globalThis.__DS_CensorReplyRestore_markdown
- *   3. censor-reply-restore.dom.resolve.js  → globalThis.__DS_CensorReplyRestore_dom_resolve
- *   4. censor-reply-restore.dom.inject.js   → globalThis.__DS_CensorReplyRestore_dom_inject
- *   5. censor-reply-restore.dom.scan.js     → globalThis.__DS_CensorReplyRestore_dom_scan
- *   6. censor-reply-restore.thinkblock.js   → globalThis.__DS_CensorReplyRestore_thinkblock
- *   7. censor-reply-restore.storage.js      → globalThis.__DS_CensorReplyRestore_storage
- *   8. censor-reply-restore.detection.js    → globalThis.__DS_CensorReplyRestore_detection
- *   9. censor-reply-restore.observer.js     → globalThis.__DS_CensorReplyRestore_observer
- *  10. censor-reply-restore.js              （本檔，Object.assign 合入 2–9 共八個 bundle；keymap 由頂部變數直接引用）
+ * 載入順序：以 manifest.json content_scripts 中 censor-reply-restore.* 的順序為準；每個 bundle 都必須先於本檔（entry）載入。
  */
 // Stryker disable all: equivalent — module-loading shim, require path only exercised in Node test
 // Session id 擷取共用工具（瀏覽器：chat-session-id.js 在前載入；Node.js 測試：直接 require）
@@ -26,6 +16,10 @@ var __DS_CensorSelectors = (globalThis).DSstudio?.Selectors ||
 // key <-> messageId 雙向對應表（瀏覽器：censor-reply-restore.keymap.js 在前載入；Node.js 測試：直接 require）
 var __DS_CensorKeyToMessageIdMap = (globalThis).__DS_CensorKeyToMessageIdMap ||
     (typeof require !== 'undefined' ? require('./censor-reply-restore.keymap.js') : null);
+
+// 程式碼區塊動作 bundle（瀏覽器：censor-reply-restore.codeblock.actions.js 在前載入；Node.js 測試：直接 require）
+var __DS_CensorCodeBlockActions = (globalThis).__DS_CensorReplyRestore_codeblock_actions ||
+    (typeof require !== 'undefined' ? require('./censor-reply-restore.codeblock.actions.js') : {});
 // Stryker restore all
 
 const CensorReplyRestore = {
@@ -167,6 +161,7 @@ const CensorReplyRestore = {
         }
         this.enabled = true;
         this._startFragmentListener();
+        this._startCodeBlockActions();
         this.applyToExisting();
         this._startObserver();
     },
@@ -175,6 +170,7 @@ const CensorReplyRestore = {
         if (!this.enabled) return;
         this.enabled = false;
         this._stopObserver();
+        this._stopCodeBlockActions();
     },
 
     async start() {
@@ -199,6 +195,7 @@ const CensorReplyRestore = {
     Object.assign(CensorReplyRestore,
         root.__DS_CensorReplyRestore_markdown || {},
         root.__DS_CensorReplyRestore_dom_resolve || {}, root.__DS_CensorReplyRestore_dom_inject || {}, root.__DS_CensorReplyRestore_dom_scan || {},
+        __DS_CensorCodeBlockActions,
         root.__DS_CensorReplyRestore_thinkblock || {},
         root.__DS_CensorReplyRestore_storage || {},
         root.__DS_CensorReplyRestore_detection || {},
