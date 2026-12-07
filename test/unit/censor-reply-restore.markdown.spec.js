@@ -409,3 +409,16 @@ describe('censor-reply-restore.markdown fence line with a line-terminator charac
         expect(readCodeBlocks(html).map(({ label, code }) => ({ label, code }))).toEqual([{ label: 'a', code: 'code' }]);
     });
 });
+
+describe('censor-reply-restore.markdown code block bundle lookup', () => {
+    // Node and a browser with a wrong load order reach the bundle through require when no earlier script registered it on the global.
+    it('renders a fenced block through require when the code-block bundle is not registered on globalThis', () => {
+        const registered = globalThis.__DS_CensorReplyRestore_codeblock;
+        delete globalThis.__DS_CensorReplyRestore_codeblock;
+        try {
+            expect(bundle._renderMarkdown('```js\ncode\n```')).toBe(expectedLightEnglishBlock('code', 'js'));
+        } finally {
+            globalThis.__DS_CensorReplyRestore_codeblock = registered;
+        }
+    });
+});

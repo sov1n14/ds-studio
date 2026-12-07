@@ -421,3 +421,29 @@ describe('showButtonText (native banner width rule)', () => {
         expect(cb.showButtonText(250, 0, 151)).toBe(false);
     });
 });
+
+describe('Node require of the code-block bundle', () => {
+    // A fresh require evaluates the module-level constants (labels, action markers, the ds-selectors lookup) inside the test, so each one is observed through the bundle's output, not through the copy a spec loaded once at import.
+    it('a fresh require returns the bundle the file registers on globalThis, with English labels and the literal copy and download action markers', () => {
+        const file = requireFromHere.resolve(TARGET_FILE);
+        const cached = requireFromHere.cache[file];
+        const registered = globalThis.__DS_CensorReplyRestore_codeblock;
+        delete requireFromHere.cache[file];
+        try {
+            const exported = requireFromHere(file);
+            expect(exported, 'require returns the registered bundle').toBe(globalThis.__DS_CensorReplyRestore_codeblock);
+            const labels = exported.buttonLabels(undefined);
+            expect(labels).toEqual({ copy: 'Copy', download: 'Download' });
+            const template = document.createElement('template');
+            template.innerHTML = exported.buildCodeBlockHtml({ code: 'x', info: 'js', dark: false, labels });
+            const block = template.content.firstElementChild;
+            expect(block.hasAttribute('data-dss-restored-code'), 'restored marker').toBe(true);
+            const buttons = [...block.querySelectorAll('[role="button"]')];
+            expect(buttons.map((b) => b.getAttribute('data-dss-code-action'))).toEqual(['copy', 'download']);
+        } finally {
+            if (cached) requireFromHere.cache[file] = cached;
+            else delete requireFromHere.cache[file];
+            globalThis.__DS_CensorReplyRestore_codeblock = registered;
+        }
+    });
+});

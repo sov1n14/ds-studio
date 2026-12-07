@@ -7,7 +7,9 @@
     'use strict';
 
     // 共用 DOM 選擇器常數（瀏覽器：由 content/ds-selectors.js 於前載入設定 window.DSstudio；Node.js 測試：直接 require）
+    // Stryker disable next-line OptionalChaining: 等價變異 — ds-selectors.js 在 manifest 隔離世界中先於本檔載入（Node 由 censor-reply-restore.js 先 require），DSstudio 一定存在
     const selectors = (globalThis).DSstudio?.Selectors ||
+        // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: 等價變異 — 載入順序守衛：manifest 先載入 content/ds-selectors.js，DSstudio.Selectors 必定存在，右側 require 後備不會執行
         (typeof require !== 'undefined' ? require('./ds-selectors.js') : {});
 
     // DeepSeek 原生副檔名對照表（main.96803cb282.js 模組 30928 的表 `l`），查詢時只看自有屬性
