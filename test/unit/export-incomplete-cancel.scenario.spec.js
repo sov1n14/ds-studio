@@ -13,6 +13,7 @@ import path from 'path';
 import vm from 'vm';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadMessagesWithoutThinkBlock } from '../helpers/think-block-fixtures.js';
+import { forwardStrykerNamespace } from '../helpers/stryker-namespace.js';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
@@ -26,6 +27,7 @@ const EXPORT_PATH_SCRIPTS = new Set([
     'utils/message-constants.js',
     'content/ds-selectors.js',
     'content/retry-until.js',
+    'content/download-text.js',
     'content/harvest.toast.js',
     'content/harvest.dom.js',
     'content/harvest.think.js',
@@ -78,6 +80,8 @@ async function bootIsolatedWorld() {
     DELEGATED_GLOBALS.forEach((name) => {
         Object.defineProperty(world, name, { get: () => globalThis[name], configurable: true, enumerable: true });
     });
+    // Stryker 執行時把命名空間轉交給 context，載入的腳本才看得到啟用中的變異體並記錄覆蓋
+    forwardStrykerNamespace(world);
     vm.createContext(world);
     const worldGlobal = vm.runInContext('globalThis', world);
     world.window = worldGlobal;

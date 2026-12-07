@@ -137,6 +137,9 @@
             if (hasThink) {
                 this._injectThinkContent(msgEl, thinkContent, record, restoredEl);
             }
+
+            // 回覆與思考內容皆已注入：觀察其中程式碼區塊標題列的寬度
+            this._watchRestoredCodeBlocks(msgEl);
         },
     };
 

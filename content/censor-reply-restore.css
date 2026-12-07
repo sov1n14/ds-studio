@@ -16,3 +16,23 @@ html[data-theme="dark"] .restored-badge {
 .dss-censored-hidden {
     display: none !important;
 }
+/* 復原回覆程式碼區塊的標題列：原生以雜湊 class 排版，此處以 data-dss-restored-code 為範圍、依結構選取無 class 的格子 */
+[data-dss-restored-code] .md-code-block-banner > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px;
+}
+[data-dss-restored-code] .md-code-block-banner > div > div:first-child > span {
+    font-family: var(--ds-font-family-code);
+    font-size: 12px;
+    line-height: 18px;
+    margin-left: 8px;
+    color: var(--dsw-alias-label-primary);
+}
+[data-dss-restored-code] .md-code-block-banner > div > div:last-child {
+    user-select: none;
+}
+[data-dss-restored-code] [data-dss-code-action] {
+    margin-right: 2px;
+}

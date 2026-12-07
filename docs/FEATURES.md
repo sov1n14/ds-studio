@@ -231,7 +231,7 @@ Two checkboxes in the popup menu's **Features** card (both off by default) press
 | Toggle | Storage Key | What Is Copied |
 |-|-|-|
 | **Auto copy reply content** | `isAutoCopyReplyEnabled` | The first button of the reply message's toolbar (copies the whole reply) |
-| **Auto copy code block content** | `isAutoCopyCodeEnabled` | The copy button of every code block in that reply, pressed one by one in order of appearance |
+| **Auto copy code block content** | `isAutoCopyCodeEnabled` | The copy button of every code block in that reply, pressed one by one in order of appearance; blocks restored by the extension are skipped |
 
 - **When It Triggers**: When a reply finishes and its message toolbar appears inside an already-shown message; code blocks are copied only when the reply finishes, never while it is streaming.
 - **Both On**: Each code block is copied first, in order, and the full reply is copied last, so the clipboard ends up holding the full reply that you paste; both toggles stay on.

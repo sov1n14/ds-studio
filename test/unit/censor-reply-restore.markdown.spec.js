@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readCodeBlocks, expectedLightEnglishBlock } from '../helpers/restored-code-block.js';
 
 const bundle = require('../../content/censor-reply-restore.markdown.js');
 
@@ -81,17 +82,22 @@ describe('censor-reply-restore.markdown mutant killers', () => {
             expect(bundle._renderMarkdown('--')).not.toContain('<hr>');
         });
 
-        it('code block without lang omits lang header', () => {
+        it('code block without lang shows the native placeholder label text and an empty info marker', () => {
             const fence = String.fromCharCode(96, 96, 96);
-            const html = bundle._renderMarkdown(fence + '\ncode\n' + fence);
-            expect(html).not.toContain('md-code-lang');
-            expect(html).toContain('<pre><span>code</span></pre>');
+            const blocks = readCodeBlocks(bundle._renderMarkdown(fence + '\ncode\n' + fence));
+            expect(blocks.map(({ label, info, code }) => ({ label, info, code }))).toEqual([{ label: 'text', info: '', code: 'code' }]);
         });
 
-        it('code block with lang shows lang', () => {
+        it('code block with lang shows the lang as its banner label', () => {
             const fence = String.fromCharCode(96, 96, 96);
-            const html = bundle._renderMarkdown(fence + 'py\nprint(1)\n' + fence);
-            expect(html).toContain('<span class="md-code-lang">py</span>');
+            const blocks = readCodeBlocks(bundle._renderMarkdown(fence + 'py\nprint(1)\n' + fence));
+            expect(blocks.map(({ label, info, code }) => ({ label, info, code }))).toEqual([{ label: 'py', info: 'py', code: 'print(1)' }]);
+        });
+
+        it('code block with a multi-word info string shows only its first word as the label (lead ruling)', () => {
+            const fence = String.fromCharCode(96, 96, 96);
+            const blocks = readCodeBlocks(bundle._renderMarkdown(fence + 'python title=a.py\nprint(1)\n' + fence));
+            expect(blocks.map(({ label, info, code }) => ({ label, info, code }))).toEqual([{ label: 'python', info: 'python', code: 'print(1)' }]);
         });
 
         it('code block preserves newlines', () => {
@@ -218,12 +224,12 @@ describe('censor-reply-restore.markdown mutant killers', () => {
                 .toBe('<ol start="1">\n  <li><p><span>x</span></p></li>\n</ol>\n');
         });
         it('code without lang', () => {
-            expect(bundle._renderTokens([{ type: 'code', lang: '', code: 'x' }]))
-                .toBe('<div class="md-code-block md-code-block-dark"><pre><span>x</span></pre></div>\n');
+            expect(bundle._renderTokens([{ type: 'code', lang: '', code: 'x' }])).toBe(expectedLightEnglishBlock('x', ''));
         });
         it('code with lang', () => {
             const html = bundle._renderTokens([{ type: 'code', lang: 'js', code: 'y' }]);
-            expect(html).toContain('<div class="md-code-block-header"><span class="md-code-lang">js</span></div>');
+            expect(html).toBe(expectedLightEnglishBlock('y', 'js'));
+            expect(readCodeBlocks(html).map((b) => b.label)).toEqual(['js']);
         });
         it('code escapes HTML', () => {
             expect(bundle._renderTokens([{ type: 'code', lang: '', code: '<b>' }])).toContain('&lt;b&gt;');
@@ -308,9 +314,8 @@ describe('censor-reply-restore.markdown fenced code blocks (CommonMark fences)',
     it('renders a ~~~ fence with an info string the same as a backtick fence with that info string', () => {
         const tildeHtml = bundle._renderMarkdown('~~~text\nX\n~~~');
         const backtickHtml = bundle._renderMarkdown(BT3 + 'text\nX\n' + BT3);
-        const label = parse(tildeHtml).querySelector('.md-code-block .md-code-lang');
-        expect(label, 'language label must be rendered for ~~~text').not.toBeNull();
-        expect(label.textContent).toBe('text');
+        expect(readCodeBlocks(tildeHtml).map(({ label, info, code }) => ({ label, info, code })), 'language label must be rendered for ~~~text')
+            .toEqual([{ label: 'text', info: 'text', code: 'X' }]);
         expect(tildeHtml).toBe(backtickHtml);
     });
 
@@ -377,15 +382,13 @@ describe('censor-reply-restore.markdown fence rule anchors', () => {
         const inner = BT + 'a' + BT + ' and ' + BT + 'b' + BT;
         const html = bundle._renderMarkdown(BT3 + 'markdown\n' + inner + '\nmore\n' + BT3);
         expect(html, 'a line with text between backticks is code, not the closing fence')
-            .toBe('<div class="md-code-block md-code-block-dark"><div class="md-code-block-header">'
-                + '<span class="md-code-lang">markdown</span></div><pre><span>' + inner + '\nmore</span></pre></div>\n');
+            .toBe(expectedLightEnglishBlock(inner + '\nmore', 'markdown'));
     });
 
     it('keeps a ~~~ block open across a ~~strikethrough~~ line', () => {
         const html = bundle._renderMarkdown('~~~markdown\n~~gone~~\nmore\n~~~');
         expect(html, 'a line with text between tildes is code, not the closing fence')
-            .toBe('<div class="md-code-block md-code-block-dark"><div class="md-code-block-header">'
-                + '<span class="md-code-lang">markdown</span></div><pre><span>~~gone~~\nmore</span></pre></div>\n');
+            .toBe(expectedLightEnglishBlock('~~gone~~\nmore', 'markdown'));
     });
 });
 
@@ -393,18 +396,16 @@ describe('censor-reply-restore.markdown fence rule anchors', () => {
 describe('censor-reply-restore.markdown fence line with a line-terminator character in its label', () => {
     const BT3 = String.fromCharCode(96, 96, 96);
 
-    function codeBlockHtml(lang, code) {
-        return '<div class="md-code-block md-code-block-dark"><div class="md-code-block-header">'
-            + '<span class="md-code-lang">' + lang + '</span></div><pre><span>' + code + '</span></pre></div>\n';
-    }
-
+    // U+2028 and CR are whitespace to the first-word label rule, so the label is the part before them.
     it('opens a code block for a backtick fence whose label contains U+2028', () => {
-        expect(bundle._renderMarkdown(BT3 + 'js\u2028x\ncode\n' + BT3), 'one code block, label js U+2028 x, pre text code')
-            .toBe(codeBlockHtml('js\u2028x', 'code'));
+        const html = bundle._renderMarkdown(BT3 + 'js\u2028x\ncode\n' + BT3);
+        expect(html, 'one code block, info js U+2028 x, pre text code').toBe(expectedLightEnglishBlock('code', 'js\u2028x'));
+        expect(readCodeBlocks(html).map(({ label, code }) => ({ label, code }))).toEqual([{ label: 'js', code: 'code' }]);
     });
 
     it('opens a code block for a tilde fence whose label contains a carriage return', () => {
-        expect(bundle._renderMarkdown('~~~a\rb\ncode\n~~~'), 'one code block, label a CR b, pre text code')
-            .toBe(codeBlockHtml('a\rb', 'code'));
+        const html = bundle._renderMarkdown('~~~a\rb\ncode\n~~~');
+        expect(html, 'one code block, info a CR b, pre text code').toBe(expectedLightEnglishBlock('code', 'a\rb'));
+        expect(readCodeBlocks(html).map(({ label, code }) => ({ label, code }))).toEqual([{ label: 'a', code: 'code' }]);
     });
 });

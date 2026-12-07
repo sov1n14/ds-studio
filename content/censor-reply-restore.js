@@ -5,14 +5,16 @@
  * 載入順序（manifest.json 中 bundle 必須先於 entry）：
  *   1. censor-reply-restore.keymap.js      → globalThis.__DS_CensorKeyToMessageIdMap
  *   2. censor-reply-restore.markdown.js    → globalThis.__DS_CensorReplyRestore_markdown
- *   3. censor-reply-restore.dom.resolve.js  → globalThis.__DS_CensorReplyRestore_dom_resolve
- *   4. censor-reply-restore.dom.inject.js   → globalThis.__DS_CensorReplyRestore_dom_inject
- *   5. censor-reply-restore.dom.scan.js     → globalThis.__DS_CensorReplyRestore_dom_scan
- *   6. censor-reply-restore.thinkblock.js   → globalThis.__DS_CensorReplyRestore_thinkblock
- *   7. censor-reply-restore.storage.js      → globalThis.__DS_CensorReplyRestore_storage
- *   8. censor-reply-restore.detection.js    → globalThis.__DS_CensorReplyRestore_detection
- *   9. censor-reply-restore.observer.js     → globalThis.__DS_CensorReplyRestore_observer
- *  10. censor-reply-restore.js              （本檔，Object.assign 合入 2–9 共八個 bundle；keymap 由頂部變數直接引用）
+ *   3. censor-reply-restore.codeblock.js   → globalThis.__DS_CensorReplyRestore_codeblock（純邏輯，由 markdown 與 codeblock.actions 於呼叫時取用，不合入）
+ *   4. censor-reply-restore.dom.resolve.js  → globalThis.__DS_CensorReplyRestore_dom_resolve
+ *   5. censor-reply-restore.dom.inject.js   → globalThis.__DS_CensorReplyRestore_dom_inject
+ *   6. censor-reply-restore.codeblock.actions.js → globalThis.__DS_CensorReplyRestore_codeblock_actions
+ *   7. censor-reply-restore.dom.scan.js     → globalThis.__DS_CensorReplyRestore_dom_scan
+ *   8. censor-reply-restore.thinkblock.js   → globalThis.__DS_CensorReplyRestore_thinkblock
+ *   9. censor-reply-restore.storage.js      → globalThis.__DS_CensorReplyRestore_storage
+ *  10. censor-reply-restore.detection.js    → globalThis.__DS_CensorReplyRestore_detection
+ *  11. censor-reply-restore.observer.js     → globalThis.__DS_CensorReplyRestore_observer
+ *  12. censor-reply-restore.js              （本檔，Object.assign 合入 2、4–11 共九個 bundle；keymap 由頂部變數直接引用）
  */
 // Stryker disable all: equivalent — module-loading shim, require path only exercised in Node test
 // Session id 擷取共用工具（瀏覽器：chat-session-id.js 在前載入；Node.js 測試：直接 require）
@@ -26,6 +28,10 @@ var __DS_CensorSelectors = (globalThis).DSstudio?.Selectors ||
 // key <-> messageId 雙向對應表（瀏覽器：censor-reply-restore.keymap.js 在前載入；Node.js 測試：直接 require）
 var __DS_CensorKeyToMessageIdMap = (globalThis).__DS_CensorKeyToMessageIdMap ||
     (typeof require !== 'undefined' ? require('./censor-reply-restore.keymap.js') : null);
+
+// 程式碼區塊動作 bundle（瀏覽器：censor-reply-restore.codeblock.actions.js 在前載入；Node.js 測試：直接 require）
+var __DS_CensorCodeBlockActions = (globalThis).__DS_CensorReplyRestore_codeblock_actions ||
+    (typeof require !== 'undefined' ? require('./censor-reply-restore.codeblock.actions.js') : {});
 // Stryker restore all
 
 const CensorReplyRestore = {
@@ -167,6 +173,7 @@ const CensorReplyRestore = {
         }
         this.enabled = true;
         this._startFragmentListener();
+        this._startCodeBlockActions();
         this.applyToExisting();
         this._startObserver();
     },
@@ -175,6 +182,7 @@ const CensorReplyRestore = {
         if (!this.enabled) return;
         this.enabled = false;
         this._stopObserver();
+        this._stopCodeBlockActions();
     },
 
     async start() {
@@ -199,6 +207,7 @@ const CensorReplyRestore = {
     Object.assign(CensorReplyRestore,
         root.__DS_CensorReplyRestore_markdown || {},
         root.__DS_CensorReplyRestore_dom_resolve || {}, root.__DS_CensorReplyRestore_dom_inject || {}, root.__DS_CensorReplyRestore_dom_scan || {},
+        __DS_CensorCodeBlockActions,
         root.__DS_CensorReplyRestore_thinkblock || {},
         root.__DS_CensorReplyRestore_storage || {},
         root.__DS_CensorReplyRestore_detection || {},

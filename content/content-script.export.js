@@ -204,30 +204,32 @@
         downloadMarkdown(markdownContent);
     }
 
+    /** 共用下載工具：manifest 中先於本檔載入，於呼叫時才取得（瀏覽器：全域；Node.js 測試：直接 require）。 */
+    function resolveDownloadText() {
+        var downloadBundle = root.__DS_DownloadText || ((
+                // Stryker disable next-line ConditionalExpression,StringLiteral: 等價變異 — 守衛為真的替換只在沒有 require 的環境（載入順序錯誤的瀏覽器）才有差異，測試環境必有 require；typeof 永不回傳空字串
+                typeof require !== 'undefined'
+            ) && require('./download-text.js')) ||
+            // Stryker disable next-line StringLiteral: 等價變異 — 缺件訊息只在載入順序錯誤時拋出，不會執行
+            missingDependency('content/content-script.export.js 需要 content/download-text.js 先行載入');
+        return downloadBundle.downloadText;
+    }
+
+    // Stryker disable next-line BlockStatement,CallExpression: 等價變異 — 缺少載入順序相依檔時拋錯，只在載入順序錯誤時被呼叫：manifest 先載入 content/download-text.js，Node.js 測試以 require 補上
+    function missingDependency(message) { throw new Error(message); }
+
     /**
      * 觸發 Markdown 內容的下載。
      * @param {string} content
      */
     function downloadMarkdown(content) {
-        var blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-
         // 產生含時間戳記的檔名
         var d = new Date();
         var pad = function (n) { return String(n).padStart(2, '0'); };
         var timestamp = d.getFullYear() + '' + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
-
-        a.download = 'deepseek-chat-' + timestamp + '.md';
-        document.body.appendChild(a);
-        a.click();
-
-        // 清理資源
-        setTimeout(function () {
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        }, 100);
+        // Stryker disable next-line StringLiteral: 等價變異 — Blob 類型不影響存下的檔案：內容一律以 UTF-8 寫入，副檔名由檔名的 .md 決定
+        var markdownMime = 'text/markdown;charset=utf-8';
+        resolveDownloadText()(content, 'deepseek-chat-' + timestamp + '.md', markdownMime);
     }
 
     var api = {
@@ -245,5 +247,4 @@
 
     // Node.js require() 支援（供單元測試）
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
-
 })(globalThis);

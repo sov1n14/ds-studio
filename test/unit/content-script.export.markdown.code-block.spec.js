@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import '../../content/ds-selectors.js';
 import '../../content/content-script.export.markdown.js';
 import '../../content/censor-reply-restore.markdown.js';
+import { readCodeBlocks } from '../helpers/restored-code-block.js';
 
 // 匯出 Markdown 時的程式碼區塊轉換，夾具依 DeepSeek 實際渲染的結構建立（離線回放錄製的 withCodeBlocks 對話中探測所得，只取結構，程式碼文字為合成內容）：
 //   div.md-code-block.md-code-block-light
@@ -14,7 +15,7 @@ import '../../content/censor-reply-restore.markdown.js';
 //       行與行之間是直接位於 pre 下的裸文字節點 "\n"
 //     svg._9bc997d._33882ae、svg._9bc997d._28d7e84
 // 區塊的父層為 div.ds-markdown.ds-assistant-message-main-content，前後各為一個 p。
-// 擴充功能自己的復原回覆（censor-reply-restore）渲染的程式碼區塊沒有 banner：div.md-code-block.md-code-block-dark，有語言時另含 div.md-code-block-header > span.md-code-lang，其後為 pre > span（整段程式碼）；夾具直接由實際的復原渲染器產生。
+// 擴充功能自己的復原回覆（censor-reply-restore）渲染的程式碼區塊帶有與原生相同形狀的 banner（div.md-code-block[data-dss-restored-code]，banner 的語言標籤為 info string 的第一個詞，沒有時為 "text"，按鈕為複製與下載），其後為 pre > span（整段程式碼）；夾具直接由實際的復原渲染器產生。
 // 規格：docs/spec/04-features.md 第 3 節（md-code-block → 帶語言的圍欄程式碼區塊）。
 // 在 jsdom 下執行（DOM 結構相關的斷言，見 testing-pitfalls DOM Fixture Completeness）；jsdom 沒有 innerText，以 textContent 代替。
 
@@ -186,11 +187,10 @@ describe('export markdown: DeepSeek md-code-block', () => {
         expect(outside, 'only the two paragraphs remain outside the fence').toEqual(['Before the code.', 'After the code.']);
     });
 
-    it('exports a restored-reply code block, which has no banner, as a fence with an empty info string and the code exactly', () => {
+    it('exports a restored-reply code block without a language, whose banner shows text, as a fence with an empty info string and the code exactly', () => {
         const html = restoredReplyHtml(['Restored intro.', '', '```', PY_CODE, '```'].join('\n'));
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        expect(doc.querySelector('.md-code-block pre'), 'fixture self-check: the restored block holds a pre').not.toBeNull();
-        expect(doc.querySelector('.md-code-block-banner, .md-code-block-header'), 'fixture self-check: a restored block without a language has no banner and no header').toBeNull();
+        const rendered = readCodeBlocks(new DOMParser().parseFromString(html, 'text/html').body);
+        expect(rendered.map(({ isRestored, label, code }) => ({ isRestored, label, code })), 'fixture self-check: one restored block whose banner shows the placeholder text').toEqual([{ isRestored: true, label: 'text', code: PY_CODE }]);
 
         const { blocks, isUnclosed } = splitFences(toMarkdown(html));
 
@@ -198,11 +198,10 @@ describe('export markdown: DeepSeek md-code-block', () => {
         expect(blocks, 'one fenced block with an empty info string and the restored code, line breaks and indentation kept').toEqual([{ info: '', body: PY_CODE }]);
     });
 
-    it('exports a restored-reply code block with a language as a fence whose info string is the language shown in its header', () => {
+    it('exports a restored-reply code block with a language as a fence whose info string is the language shown in its banner', () => {
         const html = restoredReplyHtml(['Intro.', '', '```python', PY_CODE, '```'].join('\n'));
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        expect(doc.querySelector('.md-code-block-banner'), 'fixture self-check: a restored block has no banner').toBeNull();
-        expect(doc.querySelector('.md-code-block-header .md-code-lang')?.textContent, 'fixture self-check: the restored block shows its language in its header').toBe('python');
+        const rendered = readCodeBlocks(new DOMParser().parseFromString(html, 'text/html').body);
+        expect(rendered.map(({ isRestored, label }) => ({ isRestored, label })), 'fixture self-check: one restored block whose banner shows python').toEqual([{ isRestored: true, label: 'python' }]);
 
         const { blocks, isUnclosed } = splitFences(toMarkdown(html));
 
@@ -210,13 +209,33 @@ describe('export markdown: DeepSeek md-code-block', () => {
         expect(blocks, 'one fenced block whose info string is the restored language and whose body is the code exactly').toEqual([{ info: 'python', body: PY_CODE }]);
     });
 
-    // 防護測試：復原區塊的語言為 text 時，與 banner 標籤 text 相同，匯出空的 info string（text 佔位規則）；現行程式碼已通過，防止讀取復原區塊語言時把 text 原樣寫進圍欄。
+    // 領導裁定：標籤只顯示 info string 的第一個詞，匯出的圍欄語言即 banner 上看到的詞。
+    it('exports a restored-reply code block with a multi-word info string as a fence whose info string is the first word', () => {
+        const html = restoredReplyHtml(['```python title=add.py', PY_CODE, '```'].join('\n'));
+
+        expect(splitFences(toMarkdown(html)).blocks, 'one fenced block whose info string is python and whose body is the code exactly').toEqual([{ info: 'python', body: PY_CODE }]);
+    });
+
+    // 防護測試：復原區塊的語言為 text 時，與 banner 標籤 text 相同，匯出空的 info string（text 佔位規則）。
     it('guard: exports a restored-reply code block whose language is text as a fence with an empty info string', () => {
         const html = restoredReplyHtml(['```text', PLAIN_CODE, '```'].join('\n'));
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        expect(doc.querySelector('.md-code-block-header .md-code-lang')?.textContent, 'fixture self-check: the restored block shows text in its header').toBe('text');
 
         expect(splitFences(toMarkdown(html)).blocks, 'one fenced block with an empty info string and the code exactly').toEqual([{ info: '', body: PLAIN_CODE }]);
+    });
+
+    it('keeps the restored banner chrome (language label and the 复制 / 下载 labels of a zh_CN dark page) out of the text around the fence', () => {
+        document.body.classList.add('dark', 'zh_CN');
+        try {
+            const html = restoredReplyHtml(['Before the code.', '', '```python', PY_CODE, '```', '', 'After the code.'].join('\n'));
+            expect(readCodeBlocks(new DOMParser().parseFromString(html, 'text/html').body)[0].buttonTexts, 'fixture self-check: the Chinese button labels are rendered').toEqual(['复制', '下载']);
+
+            const { blocks, outside } = splitFences(toMarkdown(html));
+
+            expect(blocks).toEqual([{ info: 'python', body: PY_CODE }]);
+            expect(outside, 'only the two paragraphs remain outside the fence').toEqual(['Before the code.', 'After the code.']);
+        } finally {
+            document.body.className = '';
+        }
     });
 
     // 以下三則測試涵蓋 banner 標籤規則（按鈕外第一個文字非空的 span，去除前後空白），作為 DeepSeek 版面變動時的防禦行為；夾具由實際 banner 夾具最小改動而來，並非在 DeepSeek 上觀察到的結構。

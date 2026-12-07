@@ -109,6 +109,12 @@
     /** 以 role="button" 標記的 div 按鈕（新版設計的可點擊容器） */
     const ROLE_BUTTON_DIV_SELECTOR = 'div[role="button"]';
 
+    /** DeepSeek 深色主題時加在 body 上的 class（淺色主題為 light） */
+    const BODY_DARK_THEME_CLASS = 'dark';
+
+    /** 擴充功能復原回覆所渲染的程式碼區塊根節點（自身注入的標記；複製動作與自動複製共用） */
+    const RESTORED_CODE_BLOCK_SELECTOR = '[data-dss-restored-code]';
+
     // ---------------------------------------------------------------
     //  雜湊 class 與結構選擇器（雜湊 class 每次改版都可能更換，故集中於此）
     // ---------------------------------------------------------------
@@ -356,6 +362,7 @@
         ICON_BUTTON_ROLE_SELECTOR,
         FLEX_ROW_SELECTOR,
         INPUT_TEXTAREA_SELECTOR, ANY_TEXTAREA_SELECTOR, ROLE_BUTTON_DIV_SELECTOR,
+        BODY_DARK_THEME_CLASS, RESTORED_CODE_BLOCK_SELECTOR,
         TOGGLE_BUTTON_SELECTOR, TOGGLE_BUTTON_FALLBACK_SELECTOR,
         RETRY_BUTTON_SELECTOR, CONTINUE_BUTTON_SELECTOR, CONTINUE_BUTTON_FALLBACK_SELECTOR,
         FLOATING_POSITION_WRAPPER_SELECTOR, CODE_BLOCK_CLASS, CODE_BLOCK_BANNER_SELECTOR,

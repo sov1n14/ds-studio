@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import '../../utils/storage-manager.js';
 import CensorReplyRestore from '../../content/censor-reply-restore.js';
 import { resetCensorReplyRestore } from '../helpers/censor-reply-restore-fixtures.js';
 import DSSelectors from '../../content/ds-selectors.js';
 import { loadThinkMessage, thinkParts } from '../helpers/think-block-fixtures.js';
+import { readCodeBlocks } from '../helpers/restored-code-block.js';
 
 /**
  * Markdown rendering, think-block construction, and _injectRestoredContent
  * placing restored content into a censored message element.
  *
- * Split out of the original censor-reply-restore.spec.js monolith; every case
- * below is the unchanged original assertion set.
+ * Split out of the original censor-reply-restore.spec.js monolith.
  */
 describe('CensorReplyRestore — rendering and content injection', () => {
     beforeEach(resetCensorReplyRestore);
@@ -29,7 +29,6 @@ describe('CensorReplyRestore — rendering and content injection', () => {
             ['renders blockquote', '> quote text', ['<blockquote>', 'quote text']],
             ['renders unordered list', '- item1\n- item2', ['<ul>', '<li><p><span>item1</span></p></li>', '<li><p><span>item2</span></p></li>']],
             ['renders ordered list', '1. first\n2. second', ['<ol start="1">', '<span>first</span>']],
-            ['renders code block', '```js\nconst x = 1;\n```', ['<div class="md-code-block md-code-block-dark">', 'const x = 1;']],
             ['renders tables', '| H1 | H2 |\n|---|---|\n| A | B |', ['<table>', '<th><span>H1</span></th>', '<td><span>A</span></td>']]
         ])('%s', (_name, markdown, expectedSubstrings) => {
             const html = CensorReplyRestore._renderMarkdown(markdown);
@@ -41,6 +40,51 @@ describe('CensorReplyRestore — rendering and content injection', () => {
         it('returns empty string for null/empty input', () => {
             expect(CensorReplyRestore._renderMarkdown('')).toBe('');
             expect(CensorReplyRestore._renderMarkdown(null)).toBe('');
+        });
+    });
+
+    // Host contract: DeepSeek's theme switch puts `dark` or `light` on body (main bundle in HAR tools/recordings/deepseek-2026-11-23.har: `document.body.classList.add("dark")`) and its UI locale class on body; the lead ruled that zh_CN gives 复制 / 下载 and any other locale gives Copy / Download.
+    describe('_renderMarkdown() code block banner follows the page theme and UI locale', () => {
+        const JS_FENCE = '```js\nconst x = 1;\n```';
+
+        afterEach(() => {
+            document.body.className = '';
+        });
+
+        function renderedBlock() {
+            const blocks = readCodeBlocks(CensorReplyRestore._renderMarkdown(JS_FENCE));
+            expect(blocks, 'one code block').toHaveLength(1);
+            return blocks[0];
+        }
+
+        it('renders a light block with English buttons on a page whose body has no theme or locale class', () => {
+            expect(renderedBlock()).toEqual({ label: 'js', info: 'js', code: 'const x = 1;', theme: 'light', isRestored: true, buttonTexts: ['Copy', 'Download'] });
+        });
+
+        it('renders a dark block while the body carries the dark class', () => {
+            document.body.classList.add('dark');
+            expect(renderedBlock()).toEqual({ label: 'js', info: 'js', code: 'const x = 1;', theme: 'dark', isRestored: true, buttonTexts: ['Copy', 'Download'] });
+        });
+
+        it('stays light while the body carries the light class', () => {
+            document.body.classList.add('light');
+            expect(renderedBlock().theme).toBe('light');
+        });
+
+        it('labels the buttons 复制 and 下载 while the body carries the zh_CN locale class', () => {
+            document.body.classList.add('dark', 'zh_CN');
+            expect(renderedBlock()).toEqual({ label: 'js', info: 'js', code: 'const x = 1;', theme: 'dark', isRestored: true, buttonTexts: ['复制', '下载'] });
+        });
+
+        it('labels the buttons in English for another locale class', () => {
+            document.body.classList.add('en_US');
+            expect(renderedBlock().buttonTexts).toEqual(['Copy', 'Download']);
+        });
+
+        it('reads the theme at render time, so a block rendered after a theme switch follows the new theme', () => {
+            expect(renderedBlock().theme).toBe('light');
+            document.body.classList.add('dark');
+            expect(renderedBlock().theme).toBe('dark');
         });
     });
 
