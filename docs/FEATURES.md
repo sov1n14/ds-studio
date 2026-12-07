@@ -311,7 +311,8 @@ When enabled, the current system time and local timezone offset are automaticall
 When DeepSeek replaces the original model reply with messages like "I'm sorry, I cannot answer this question" (content moderation), the extension automatically restores the original reply from the stream data:
 
 - **Operation**: Fully automatic, no configuration required.
-- **Display**: Restored replies are marked with a **⚠ Content Restored** badge.
+- **Display**: Restored replies are marked with a **⚠ Content Restored** badge. Links in restored replies open only when they point to an `http`, `https` or `mailto` address or a relative address; any other link shows as plain text.
+- **Code Blocks**: Restored code blocks carry a title bar like DeepSeek's own: the language on the left, and **复制**/**下载** (Copy/Download, following the DeepSeek interface language) on the right. After a copy, the icon turns into a check mark for about 1 second. Download saves the code as `deepseek_<language>_<date>_<6 hex digits>.<extension>`, leaving out the `<language>_` part when the block has no language and the `_<6 hex digits>` part when it cannot be computed. On narrow widths the button text hides and only the icons stay. Auto-copy skips restored code blocks.
 - **Thinking Process**: If the original reply contains a thinking process, it is reconstructed as a collapsible thinking block with the thinking time displayed.
 - **Cross-Refresh Persistence**: Restored records are automatically saved locally (up to 200 entries). After refreshing the page or returning to the conversation later, censored messages will still be automatically restored.
 - **Backup Management**: In the popup menu's **Backup & Restore** section, you can export/import restoration record backups or clear all restored records after a confirmation dialog.
