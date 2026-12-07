@@ -144,7 +144,7 @@
         return filename + '.' + extensionFromWord(word);
     }
 
-    /** 複製點擊節流：首次點擊一律接受；之後須距上次接受至少 1000 ms。0 是有效時間，不視為缺值。 */
+    /** 複製點擊節流：首次點擊一律接受；之後須距上次接受至少 COPY_GUARD_MS。0 是有效時間，不視為缺值。 */
     function acceptCopyClick(lastAcceptedAt, now) {
         if (lastAcceptedAt === null || lastAcceptedAt === undefined) return true;
         return now - lastAcceptedAt >= COPY_GUARD_MS;

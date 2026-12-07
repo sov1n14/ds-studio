@@ -94,7 +94,7 @@
     }
 
     /**
-     * 將按鈕圖示換成勾勾，1000 ms 後換回；換回前再次複製時沿用最初的圖示並重新計時。
+     * 將按鈕圖示換成勾勾，COPY_GUARD_MS 後換回；換回前再次複製時沿用最初的圖示並重新計時。
      * @param {Element} button
      * @param {WeakMap<Element, {originalPath: string, timerId: number}>} iconTimers
      */
@@ -208,7 +208,7 @@
 
         // Stryker restore BlockStatement,StringLiteral,CallExpression
         /**
-         * 複製區塊內 pre 的文字；同一按鈕 1000 ms 內的重複點擊不處理，成功後短暫顯示勾勾圖示。
+         * 複製區塊內 pre 的文字；同一按鈕 COPY_GUARD_MS 內的重複點擊不處理，成功後短暫顯示勾勾圖示。
          * @param {Element} block - 復原程式碼區塊根節點
          * @param {Element} button - 複製按鈕
          */
