@@ -33,7 +33,7 @@
     const LABELS_ZH_CN = Object.freeze({ copy: '复制', download: '下载' });
     const LABELS_EN = Object.freeze({ copy: 'Copy', download: 'Download' });
 
-    // 復原區塊的自有標記名稱（唯一定義處；codeblock.actions.js 由 bundle.markup 讀取，censor-reply-restore.css 的選擇器逐字重複，無法匯入）
+    // 復原區塊的自有標記名稱（見 content/censor-reply-restore.css 標頭）
     const ACTION_ATTR = 'data-dss-code-action';
     const COPY_ACTION = 'copy';
     const DOWNLOAD_ACTION = 'download';
