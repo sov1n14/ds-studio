@@ -46,10 +46,15 @@
         }
     }
 
+    function _resolveRuntimeRetry() {
+        // Stryker disable next-line all: 等效突變 — 瀏覽器由 manifest 先載入全域，Node 測試退回 require
+        return globalThis.DSSRuntimeMessageRetry || (typeof require !== 'undefined' ? require('../utils/runtime-message-retry.js') : null);
+    }
+
     async function _loadInitialState(feature) {
         const keys = feature.ownKey ? [MASTER_KEY, feature.ownKey] : [MASTER_KEY];
         try {
-            const response = await chrome.runtime.sendMessage({
+            const response = await _resolveRuntimeRetry().sendWithRetry({
                 type: DSS_SETTINGS_MSG.GET_SETTINGS,
                 keys,
             });

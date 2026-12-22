@@ -66,6 +66,7 @@ export function installServiceWorkerHarness() {
         globalThis.DSSClipboardRoutes = { install: vi.fn() };
         globalThis.DSSPermissionIntentRoutes = { install: vi.fn() };
         globalThis.DSSUnloadGrace = { install: vi.fn() };
+        globalThis.DSSTabInjectionRecovery = { install: vi.fn() };
         globalThis.fetch = vi.fn();
         const addListener = chrome.storage.onChanged.addListener;
         chrome.storage.onChanged.addListener = (listener) => { swOnChanged = listener; };

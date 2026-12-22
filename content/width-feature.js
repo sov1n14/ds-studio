@@ -43,6 +43,11 @@
             || (typeof require !== 'undefined' ? require('./feature-toggle.js') : null);
     }
 
+    function _resolveRuntimeRetry() {
+        // Stryker disable next-line all: 等效突變 — 瀏覽器由 manifest 先載入全域，Node 測試退回 require
+        return globalThis.DSSRuntimeMessageRetry || (typeof require !== 'undefined' ? require('../utils/runtime-message-retry.js') : null);
+    }
+
     const _sharedBehavior = {
         MIN: 30,
         MAX: 100,
@@ -195,7 +200,7 @@
                 };
                 chrome.runtime.onMessage.addListener(this._messageListener);
 
-                const response = await chrome.runtime.sendMessage({
+                const response = await _resolveRuntimeRetry().sendWithRetry({
                     type: messageTypes.GET_SETTINGS,
                     keys: this.getWatchedKeys(),
                 });

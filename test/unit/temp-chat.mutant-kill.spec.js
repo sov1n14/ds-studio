@@ -165,7 +165,7 @@ describe('service-worker — installs the real chat-map routes with its own Stor
     }
 
     beforeEach(() => {
-        for (const k of ['importScripts', 'StorageManager', 'DSSSettingsRoutes', 'DSSPendingStoreRoutes', 'DSSEditorWindowRoutes', 'DSSChatMapRoutes', 'DSSNotificationRoutes', 'DSSClipboardRoutes', 'DSSPermissionIntentRoutes', 'DSSUnloadGrace', 'fetch']) saved[k] = globalThis[k];
+        for (const k of ['importScripts', 'StorageManager', 'DSSSettingsRoutes', 'DSSPendingStoreRoutes', 'DSSEditorWindowRoutes', 'DSSChatMapRoutes', 'DSSNotificationRoutes', 'DSSClipboardRoutes', 'DSSPermissionIntentRoutes', 'DSSUnloadGrace', 'DSSTabInjectionRecovery', 'fetch']) saved[k] = globalThis[k];
         saved.onMessage = chrome.runtime.onMessage;
         saved.onChangedAdd = chrome.storage.onChanged.addListener;
     });
@@ -187,6 +187,7 @@ describe('service-worker — installs the real chat-map routes with its own Stor
         globalThis.DSSClipboardRoutes = { install: vi.fn() };
         globalThis.DSSPermissionIntentRoutes = { install: vi.fn() };
         globalThis.DSSUnloadGrace = { install: vi.fn() };
+        globalThis.DSSTabInjectionRecovery = { install: vi.fn() };
         globalThis.fetch = vi.fn().mockResolvedValue({ ok: true });
         globalThis.StorageManager = await importFreshStorageManager();
         loadRoutes(); // real background/chat-map-routes.js, publishes globalThis.DSSChatMapRoutes

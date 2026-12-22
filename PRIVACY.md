@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** 2026-11-08
+**Last updated:** 2026-12-23
 
 DS studio (hereinafter "the Extension") is committed to protecting your privacy. This policy explains what data the Extension accesses, how it is used, and what choices you have regarding your data.
 
@@ -26,6 +26,10 @@ Used when you click the extension icon to open the popup menu. This permission a
 ### `alarms`
 
 Used to schedule background tasks, such as retrying failed temporary chat deletions. No data is collected during this process.
+
+### `scripting`
+
+Used exclusively on `chat.deepseek.com` (within the declared host permission) to inject the Extension's own bundled CSS and content scripts when a browser restores pinned or background tabs on startup without running declarative content script injection. No data is read, collected, or transmitted.
 
 ### `notifications` (optional)
 

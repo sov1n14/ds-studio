@@ -83,6 +83,30 @@
         return handler;
     }
 
+    // ── Document visibilitychange 監聽器 ─────────────────────────────────────
+
+    /**
+     * 建立 document 'visibilitychange' 監聽器：背景還原的釘選分頁首次切回前景時重新定位。
+     * @param {Function} onVisible     分頁轉為 visible 且通過幀排程後呼叫
+     * @param {Function} scheduleFrame 幀排程器（rAF 或同步 fallback）
+     * @returns {Function|null} 已註冊的 handler（供 removeEventListener 使用），無 document 時回傳 null
+     */
+    function setupVisibilityChangeListener(onVisible, scheduleFrame) {
+        // Stryker disable next-line all: 等效突變 — 瀏覽器與 happy-dom 測試環境皆提供 document
+        if (typeof document === 'undefined') return null;
+        if (typeof onVisible !== 'function') throw new Error('setupVisibilityChangeListener: onVisible must be a function');
+        if (typeof scheduleFrame !== 'function') throw new Error('setupVisibilityChangeListener: scheduleFrame must be a function');
+
+        var handler = function () {
+            if (document.visibilityState !== 'visible') return;
+            scheduleFrame(function () {
+                onVisible();
+            });
+        };
+        document.addEventListener('visibilitychange', handler);
+        return handler;
+    }
+
     // ── Settlement 自動穩定 ──────────────────────────────────────────────────
 
     /**
@@ -114,11 +138,11 @@
     // ── 匯出 ─────────────────────────────────────────────────────────────────
 
     // 瀏覽器 classic script 環境：掛至全域命名空間
-    root.__DS_PresetViewportSync = { setupResizeObserver, setupWindowResizeListener, startSettle };
+    root.__DS_PresetViewportSync = { setupResizeObserver, setupWindowResizeListener, setupVisibilityChangeListener, startSettle };
 
     // Node.js / Vitest 測試環境：同時以 module.exports 匯出
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { setupResizeObserver, setupWindowResizeListener, startSettle };
+        module.exports = { setupResizeObserver, setupWindowResizeListener, setupVisibilityChangeListener, startSettle };
     }
 
 })(globalThis);

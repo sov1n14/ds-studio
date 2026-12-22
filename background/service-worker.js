@@ -45,7 +45,8 @@ importScripts(
     'clipboard-routes.js',
     'chat-map-routes.js',
     'permission-intent-routes.js',
-    'unload-grace.js'
+    'unload-grace.js',
+    'tab-injection-recovery.js'
 );
 
 // 依序註冊（頂層呼叫，確保 worker 重啟後仍存活）：設定訊息路由與變更廣播、待刪佇列訊息路由、編輯器視窗關閉訊息路由、桌面通知訊息路由、剪貼簿寫入路由、權限授予監聽器（完成 popup 因權限提示關閉而未完成的設定開啟）
@@ -61,6 +62,9 @@ DSSChatMapRoutes.install({ storageManager: StorageManager });
 
 // 註冊分頁卸載寬限路由：寬限期滿且無人認領時於補救重入防護下刪除，失敗走既有重試 alarm（頂層呼叫，確保 worker 重啟後仍存活）
 DSSUnloadGrace.install({ runGuardedQueueJob, scheduleRetryAlarm });
+
+// 註冊分頁補注入復原：Edge 冷啟動或 Startup Boost 還原釘選分頁漏跑宣告式 content_scripts 時，透過 PING 偵測並補注入（頂層呼叫，確保 worker 重啟後仍存活）
+DSSTabInjectionRecovery.install();
 
 // 指數退避上限（分鐘）
 const BACKOFF_CAP_MINUTES = 30;

@@ -52,6 +52,7 @@
         CLEAR_RESTORED_MESSAGES: 'clearRestoredMessages',
         GET_PENDING_PRESET: 'GET_PENDING_PRESET',
         EXPORT_MARKDOWN: 'EXPORT_MARKDOWN',
+        PING: 'DSS_CONTENT_PING',
     };
 
     // 內容腳本請 background 顯示桌面通知的訊息型別

@@ -190,7 +190,9 @@ const WebSearchToggle = {
 
             this._setupSettingsListener();
 
-            const response = await chrome.runtime.sendMessage({
+            // Stryker disable next-line all: 等效突變 — 瀏覽器由 manifest 先載入全域，Node 測試退回 require
+            const runtimeRetry = globalThis.DSSRuntimeMessageRetry || (typeof require !== 'undefined' ? require('../utils/runtime-message-retry.js') : null);
+            const response = await runtimeRetry.sendWithRetry({
                 type: messageTypes.GET_SETTINGS,
                 keys: [this.STORAGE_KEY],
             });

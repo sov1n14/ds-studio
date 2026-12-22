@@ -44,6 +44,7 @@
     var resolveNewChatButtonEl = __resolversModule.resolveNewChatButtonEl;
     var setupResizeObserverSync       = __viewportSyncModule.setupResizeObserver;
     var setupWindowResizeListenerSync = __viewportSyncModule.setupWindowResizeListener;
+    var setupVisibilityChangeSync     = __viewportSyncModule.setupVisibilityChangeListener;
     var startSettleSync               = __viewportSyncModule.startSettle;
     var resolveOverlayPresetId        = __presetIdResolverModule.resolveOverlayPresetId;
 
@@ -78,6 +79,7 @@
             resizeObserver:     null,
             _findAndMountTimer: null,
             _windowResizeHandler: null,
+            _visibilityChangeHandler: null,
             _settle:            null,
 
             buildDOM() {
@@ -99,6 +101,7 @@
                 this._applyPlacementSync();
                 this.setupResizeObserver();
                 this.setupWindowResizeListener();
+                this.setupVisibilityChangeListener();
                 this.startSettle();
             },
 
@@ -116,6 +119,8 @@
                     window.removeEventListener('resize', this._windowResizeHandler);
                     this._windowResizeHandler = null;
                 }
+                document.removeEventListener('visibilitychange', this._visibilityChangeHandler);
+                this._visibilityChangeHandler = null;
                 if (this._settle) { this._settle.cancel(); this._settle = null; }
                 clearTimeout(this._findAndMountTimer);
                 this._findAndMountTimer = null;
@@ -296,6 +301,14 @@
                     this._windowResizeHandler = null;
                 }
                 this._windowResizeHandler = setupWindowResizeListenerSync(
+                    () => this.reposition(),
+                    scheduleFrame
+                );
+            },
+
+            setupVisibilityChangeListener() {
+                document.removeEventListener('visibilitychange', this._visibilityChangeHandler);
+                this._visibilityChangeHandler = setupVisibilityChangeSync(
                     () => this.reposition(),
                     scheduleFrame
                 );

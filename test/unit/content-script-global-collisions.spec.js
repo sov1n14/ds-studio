@@ -189,7 +189,7 @@ describe('extractTopLevelDeclarations (extraction correctness)', () => {
 describe('content-script global scope collisions (static source check)', () => {
     it('no identifier is declared at top level by more than one manifest content script', () => {
         const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'manifest.json'), 'utf8'));
-        const files = manifest.content_scripts.flatMap((entry) => entry.js);
+        const files = manifest.content_scripts.flatMap((entry) => entry.js || []);
 
         const collisions = findCollisions(collectDeclarationsByFile(files));
 

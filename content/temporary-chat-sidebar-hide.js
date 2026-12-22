@@ -135,7 +135,9 @@
     // 向 service worker 索取目前佇列快照。
     function requestSnapshot() {
         try {
-            Promise.resolve(chrome.runtime.sendMessage({ type: MSG_GET }))
+            // Stryker disable next-line all: 等效突變 — 瀏覽器由 manifest 先載入全域，Node 測試退回 require
+            const runtimeRetry = globalThis.DSSRuntimeMessageRetry || (typeof require !== 'undefined' ? require('../utils/runtime-message-retry.js') : null);
+            return Promise.resolve(runtimeRetry.sendWithRetry({ type: MSG_GET }))
                 .then((res) => {
                     if (res?.ok) {
                         setQueued(res.uuids);
@@ -145,19 +147,21 @@
                 .catch((err) => console.warn('[DSS] temporary-chat-sidebar-hide snapshot:', err));
         } catch (err) {
             console.warn('[DSS] temporary-chat-sidebar-hide snapshot:', err);
+            return Promise.resolve();
         }
     }
 
     // 啟動：注入樣式、索取快照、監聽推送與側邊欄變動，並立即套用一次。
     function init() {
         injectStyles();
-        requestSnapshot();
+        const snapshotPromise = requestSnapshot();
         if (!isListenerAdded) {
             chrome.runtime.onMessage.addListener(onMessage);
             isListenerAdded = true;
         }
         observeSidebar();
         scheduleApply();
+        return snapshotPromise;
     }
 
     // 停止：拆掉 observer 與監聽器、移除樣式並清除所有隱藏 class。
