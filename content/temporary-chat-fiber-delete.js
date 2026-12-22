@@ -11,6 +11,9 @@
     const MESSAGE_TYPES = globalThis.DSS_TEMP_CHAT_MESSAGE_TYPES;
     if (!MESSAGE_TYPES) throw new Error('[DSS] temporary-chat-fiber-delete needs utils/temporary-chat-message-types.js injected first');
 
+    if (window.__dssIsFiberDeleteInstalled) return;
+    window.__dssIsFiberDeleteInstalled = true;
+
     // Cross-ref: ds-selectors.js SIDEBAR_WRAPPER_SELECTOR — update both on DeepSeek rebuild（本檔於 MAIN world 執行，無法載入 ds-selectors.js，故保留同值副本）
     const SIDEBAR_SELECTOR = 'div:has(> div > .ds-scroll-area > .ds-scroll-area)';
 

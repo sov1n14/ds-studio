@@ -20,7 +20,7 @@ const WINDOW_UNAVAILABLE = 'Could not find an active window.';
 // The scripts the fake runs for real when the worker requests them, as repo-relative paths.
 const REAL_SCRIPTS = new Set(['utils/permission-request-errors.js', 'utils/permission-module.js', 'utils/clipboard-permission.js', 'utils/notification-permission.js']);
 const PERMISSION_GLOBALS = ['DSSPermissionRequestErrors', 'DSSPermissionModule', 'DSSClipboardPermission', 'DSSNotificationPermission'];
-const STUBBED_GLOBALS = ['StorageManager', 'DSSSettingsRoutes', 'DSSPendingStoreRoutes', 'DSSEditorWindowRoutes', 'DSSChatMapRoutes', 'DSSNotificationRoutes', 'DSSClipboardRoutes', 'DSSPermissionIntentRoutes', 'DSSUnloadGrace'];
+const STUBBED_GLOBALS = ['StorageManager', 'DSSSettingsRoutes', 'DSSPendingStoreRoutes', 'DSSEditorWindowRoutes', 'DSSChatMapRoutes', 'DSSNotificationRoutes', 'DSSClipboardRoutes', 'DSSPermissionIntentRoutes', 'DSSUnloadGrace', 'DSSTabInjectionRecovery'];
 const SAVED_GLOBALS = ['importScripts', 'fetch', ...STUBBED_GLOBALS, ...PERMISSION_GLOBALS];
 
 /** Chrome's importScripts: each URL resolves against the worker script URL and runs in the worker global. Only REAL_SCRIPTS run; every other script's global is stubbed before boot. */

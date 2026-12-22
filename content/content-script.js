@@ -246,7 +246,9 @@ globalThis.DSSInvalidationWatcher?.create({
 })?.start();
 // Popup 訊息監聽
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (request.action === DSS_CONTENT_MSG.EXPORT_MARKDOWN) {
+    if (request.action === DSS_CONTENT_MSG.PING) {
+        sendResponse({ alive: true });
+    } else if (request.action === DSS_CONTENT_MSG.EXPORT_MARKDOWN) {
         (async () => {
             await exportConversationToMarkdown(
                 request.includeThinking,

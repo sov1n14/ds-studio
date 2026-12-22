@@ -11,6 +11,9 @@
 (function () {
     'use strict';
 
+    if (window.__dssIsCensorXhrHookInstalled) return;
+    window.__dssIsCensorXhrHookInstalled = true;
+
     // postMessage 型別：本檔於 document_start 載入，看不到型別表，故內嵌；每個值必須與 utils/temporary-chat-message-types.js 中同名鍵的值一致
     var MESSAGE_TYPES = {
         CHAT_CREATE: 'DSS_CHAT_CREATE_DETECTED',
