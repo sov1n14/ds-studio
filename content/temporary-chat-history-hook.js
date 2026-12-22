@@ -12,6 +12,9 @@
     var MESSAGE_TYPES = globalThis.DSS_TEMP_CHAT_MESSAGE_TYPES;
     if (!MESSAGE_TYPES) { throw new Error('[DSS] temporary-chat-history-hook needs utils/temporary-chat-message-types.js injected first'); }
 
+    if (window.__dssIsHistoryHookInstalled) return;
+    window.__dssIsHistoryHookInstalled = true;
+
     // 保存原始方法以供後續呼叫
     var originalPushState = history.pushState;
     var originalReplaceState = history.replaceState;

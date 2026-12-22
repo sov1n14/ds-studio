@@ -39,6 +39,7 @@ function send(data, source = window) {
 }
 
 beforeEach(() => {
+    delete window.__dssIsFiberDeleteInstalled;
     const addSpy = vi.spyOn(window, 'addEventListener').mockImplementation((type, fn) => {
         if (type === 'message') onMessage = fn;
     });

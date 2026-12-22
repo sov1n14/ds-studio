@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import '../../utils/message-constants.js';
+import { forwardStrykerNamespace } from '../helpers/stryker-namespace.js';
 
 const NO_RECEIVER_ERR = 'Could not establish connection. Receiving end does not exist.';
 const PORT_CLOSED_ERR = 'The message port closed before a response was received.';
@@ -296,5 +297,83 @@ describe('content/content-script.js PING responder', () => {
         const exportReply = vi.fn();
         onMessage.callListeners({ action: globalThis.DSS_CONTENT_MSG.EXPORT_MARKDOWN }, {}, exportReply);
         expect(exportReply).toHaveBeenCalledWith({ received: true });
+    });
+});
+
+describe('MAIN-world hook re-injection idempotency', () => {
+    const vm = require('node:vm');
+
+    function runInContext(relPath, ctx) {
+        forwardStrykerNamespace(ctx);
+        const src = fs.readFileSync(path.resolve(__dirname, '../..', relPath), 'utf8');
+        vm.runInContext(src, ctx, { filename: relPath });
+    }
+
+    it('censor-xhr-hook.js does not double-wrap XMLHttpRequest or fetch when re-injected', () => {
+        const origOpen = function open() {};
+        const origSend = function send() {};
+        const origSetHeader = function setRequestHeader() {};
+        const origFetch = () => Promise.resolve();
+        const listeners = [];
+        const ctx = vm.createContext({
+            XMLHttpRequest: { prototype: { open: origOpen, send: origSend, setRequestHeader: origSetHeader } },
+            fetch: origFetch,
+            SseParser: {},
+            addEventListener: (type, fn) => listeners.push({ type, fn }),
+            postMessage: () => {},
+            console,
+            Set,
+            Map,
+        });
+        ctx.window = ctx;
+        ctx.globalThis = ctx;
+
+        runInContext('content/censor-xhr-hook.js', ctx);
+        const wrappedOpen = ctx.XMLHttpRequest.prototype.open;
+        const wrappedFetch = ctx.fetch;
+        const listenerCount = listeners.length;
+
+        runInContext('content/censor-xhr-hook.js', ctx);
+        expect(ctx.XMLHttpRequest.prototype.open).toBe(wrappedOpen);
+        expect(ctx.fetch).toBe(wrappedFetch);
+        expect(listeners.length).toBe(listenerCount);
+    });
+
+    it('temporary-chat-history-hook.js does not double-wrap history.pushState/replaceState when re-injected', () => {
+        const ctx = vm.createContext({
+            DSS_TEMP_CHAT_MESSAGE_TYPES: { HISTORY_NAV: 'DSS_HISTORY_NAV' },
+            history: { pushState: () => {}, replaceState: () => {} },
+            location: { href: 'https://chat.deepseek.com/' },
+            postMessage: () => {},
+            URL,
+        });
+        ctx.window = ctx;
+        ctx.globalThis = ctx;
+
+        runInContext('content/temporary-chat-history-hook.js', ctx);
+        const wrappedPush = ctx.history.pushState;
+        const wrappedReplace = ctx.history.replaceState;
+
+        runInContext('content/temporary-chat-history-hook.js', ctx);
+        expect(ctx.history.pushState).toBe(wrappedPush);
+        expect(ctx.history.replaceState).toBe(wrappedReplace);
+    });
+
+    it('temporary-chat-fiber-delete.js does not attach duplicate message listeners when re-injected', () => {
+        const listeners = [];
+        const ctx = vm.createContext({
+            DSS_TEMP_CHAT_MESSAGE_TYPES: { FIBER_DELETE: 'DSS_FIBER_DELETE', FIBER_DELETE_RESULT: 'DSS_FIBER_DELETE_RESULT' },
+            addEventListener: (type, fn) => listeners.push({ type, fn }),
+            postMessage: () => {},
+            document: { querySelector: () => null },
+        });
+        ctx.window = ctx;
+        ctx.globalThis = ctx;
+
+        runInContext('content/temporary-chat-fiber-delete.js', ctx);
+        expect(listeners).toHaveLength(1);
+
+        runInContext('content/temporary-chat-fiber-delete.js', ctx);
+        expect(listeners).toHaveLength(1);
     });
 });
