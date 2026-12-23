@@ -24,9 +24,9 @@ This flow does not cover creating the PR itself — use the `github-pr` skill fo
 
 3. **Read the version to release** straight from `manifest.json`'s `"version"` field — this is also the tag name (`v{version}`), so don't retype it by hand.
 
-4. **Run the packer** from the repo root (PowerShell, not Bash — it's a `.ps1`):
+4. **Run the packer** from the repo root (PowerShell, not Bash — it's a `.ps1`), passing `-NoPause` to skip the interactive `ReadKey` pause at the end of the script:
    ```
-   .\pack-for-chrome.ps1
+   .\pack-for-chrome.ps1 -NoPause
    ```
    It auto-detects the version from `manifest.json` and writes `DS_studio-v{version}.zip` to the repo root. The script's own summary output ("Total files packaged", "Archive size") is enough to confirm success — no need to inspect the zip separately.
 
